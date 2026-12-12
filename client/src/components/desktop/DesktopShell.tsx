@@ -1,0 +1,236 @@
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Palette,
+  ShieldCheck,
+  Terminal as TerminalIcon,
+  Wifi,
+  WifiOff,
+  BatteryFull,
+  CloudSun,
+  Clock,
+  MapPin,
+} from 'lucide-react';
+import { usePortfolio } from '../../context/PortfolioContext';
+import { useAuth } from '../../context/AuthContext';
+import { useSystemStatus } from '../../hooks/useSystemStatus';
+import { hexToRgbString } from '../../services/themeStorage';
+import { DynamicIcon } from '../ui';
+import { QuickThemePopover } from './QuickThemePopover';
+
+interface DesktopShellProps {
+  children: React.ReactNode;
+  terminalMinimized: boolean;
+  onRestoreTerminal: () => void;
+}
+
+export const DesktopShell: React.FC<DesktopShellProps> = ({
+  children,
+  terminalMinimized,
+  onRestoreTerminal,
+}) => {
+  const {
+    data,
+    activeWallpaperUrl,
+    activeWallpaperMediaType,
+    activeDock,
+    activeTopBar,
+  } = usePortfolio();
+  const { isAuthenticated, user } = useAuth();
+  const isAuthorizedAdmin = Boolean(isAuthenticated && user?.role === 'admin');
+  const { config } = data;
+  const sys = useSystemStatus();
+  const [themeOpen, setThemeOpen] = useState(false);
+
+  const topBarStyle: React.CSSProperties = {
+    backgroundColor: `rgba(${hexToRgbString(activeTopBar.bgColor)}, ${activeTopBar.bgOpacity})`,
+    backdropFilter: `blur(${activeTopBar.blurPx}px)`,
+    WebkitBackdropFilter: `blur(${activeTopBar.blurPx}px)`,
+    borderRadius: `${activeTopBar.borderRadius}px`,
+    paddingTop: `${activeTopBar.paddingY}px`,
+    paddingBottom: `${activeTopBar.paddingY}px`,
+    color: activeTopBar.textColor,
+  };
+
+  // Adapt workspace padding so the terminal never overlaps the Dock in any position
+  const mainDockPaddingClass = (() => {
+    if (activeDock.position === 'top') return 'pt-20 pb-8 px-3 sm:px-6';
+    if (activeDock.position === 'left') return 'pt-6 pb-8 pl-20 pr-3 sm:pl-24 sm:pr-6';
+    if (activeDock.position === 'right') return 'pt-6 pb-8 pr-20 pl-3 sm:pr-24 sm:pl-6';
+    return 'pt-5 pb-24 px-3 sm:px-6';
+  })();
+
+  const isVideoBg = activeWallpaperMediaType === 'video' && Boolean(activeWallpaperUrl);
+
+  return (
+    <div
+      className="relative flex min-h-screen w-full flex-col overflow-x-hidden bg-slate-950 bg-cover bg-fixed bg-center"
+      style={{
+        backgroundImage: !isVideoBg && activeWallpaperUrl ? `url(${activeWallpaperUrl})` : undefined,
+      }}
+    >
+      {/* Animated MP4 / WebM Desktop Background */}
+      {isVideoBg && (
+        <video
+          key={activeWallpaperUrl}
+          src={activeWallpaperUrl}
+          autoPlay
+          loop
+          muted
+          playsInline
+          className="pointer-events-none fixed inset-0 h-full w-full object-cover"
+        />
+      )}
+
+      {/* Subtle atmospheric vignette for contrast */}
+      <div className="pointer-events-none fixed inset-0 bg-gradient-to-b from-slate-950/45 via-slate-950/20 to-slate-950/60" />
+
+      {/* Top Desktop Header Bar */}
+      <div className={`relative z-30 w-full ${activeTopBar.floating ? 'px-3 pt-2.5 sm:px-4' : ''}`}>
+        <header
+          style={topBarStyle}
+          className={`flex w-full items-center justify-between gap-2 px-3.5 text-xs transition-all duration-200 sm:px-5 ${
+            activeTopBar.floating
+              ? 'border border-white/15 shadow-lg'
+              : 'border-b border-white/10'
+          }`}
+        >
+          {/* Top-Left Customizable Brand Mark */}
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex items-center gap-2 font-mono font-semibold">
+              {config.logoImageUrl ? (
+                <img
+                  src={config.logoImageUrl}
+                  alt={config.logoText}
+                  className="h-5 w-5 rounded object-cover"
+                />
+              ) : (
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/15 bg-white/10 terminal-accent-text">
+                  <DynamicIcon name={config.logoIcon || 'Terminal'} className="h-3.5 w-3.5" />
+                </span>
+              )}
+              <span className="truncate">{config.logoText}</span>
+            </div>
+
+            <span className="hidden h-3.5 w-px bg-white/15 md:inline-block" />
+            <span className="hidden truncate font-mono text-[11px] opacity-75 md:inline-block">
+              {config.workspaceLabel}
+            </span>
+          </div>
+
+          {/* Center System Status Telemetry (Date/Time & Location/TZ) */}
+          <div className="hidden items-center gap-3 font-mono text-[11px] lg:flex">
+            {activeTopBar.showDateTime && (
+              <span className="inline-flex items-center gap-1.5 opacity-90">
+                <Clock className="h-3.5 w-3.5 text-slate-300" />
+                <span>
+                  {sys.dateStr} · {sys.timeStr}
+                </span>
+              </span>
+            )}
+            {activeTopBar.showDateTime && activeTopBar.showTimezone && (
+              <span className="h-3 w-px bg-white/15" />
+            )}
+            {activeTopBar.showTimezone && (
+              <span className="inline-flex items-center gap-1.5 opacity-80">
+                <MapPin className="h-3.5 w-3.5 text-slate-300" />
+                <span>
+                  {activeTopBar.locationLabel ? `${activeTopBar.locationLabel} · ` : ''}
+                  {sys.utcOffset}
+                </span>
+              </span>
+            )}
+          </div>
+
+          {/* Top-Right System Widgets + Theme + Admin */}
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {terminalMinimized && (
+              <button
+                type="button"
+                onClick={onRestoreTerminal}
+                className="inline-flex items-center gap-1.5 rounded-md border border-sky-400/35 bg-sky-500/20 px-2 py-1 font-mono text-[11px] text-sky-200 transition hover:bg-sky-500/30"
+              >
+                <TerminalIcon className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Restore</span>
+              </button>
+            )}
+
+            {/* Temperature */}
+            {activeTopBar.showTemperature && (
+              <span
+                title="Daily Temperature"
+                className="hidden items-center gap-1 rounded-md bg-white/[0.06] px-2 py-1 font-mono text-[11px] sm:inline-flex"
+              >
+                <CloudSun className="h-3.5 w-3.5 text-slate-200" />
+                <span>{activeTopBar.temperatureText || '22°C'}</span>
+              </span>
+            )}
+
+            {/* Wi-Fi */}
+            {activeTopBar.showWifi && (
+              <span
+                title={sys.isOnline ? 'Wi-Fi Connected' : 'Offline'}
+                className="hidden items-center gap-1 rounded-md bg-white/[0.06] px-1.5 py-1 sm:inline-flex"
+              >
+                {sys.isOnline ? (
+                  <Wifi className="h-3.5 w-3.5 text-slate-200" />
+                ) : (
+                  <WifiOff className="h-3.5 w-3.5 text-slate-400" />
+                )}
+              </span>
+            )}
+
+            {/* Battery Percentage */}
+            {activeTopBar.showBattery && (
+              <span
+                title="Battery 100%"
+                className="hidden items-center gap-1 rounded-md bg-white/[0.06] px-2 py-1 font-mono text-[11px] md:inline-flex"
+              >
+                <BatteryFull className="h-3.5 w-3.5 text-slate-200" />
+                <span>{sys.batteryLevel}%</span>
+              </span>
+            )}
+
+            {/* Theme Quick Switcher & Admin Link — visible ONLY to logged-in authorized admins */}
+            {isAuthorizedAdmin && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setThemeOpen((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 font-mono text-[11px] transition ${
+                    themeOpen
+                      ? 'border-sky-400/50 bg-sky-500/20 text-sky-200'
+                      : 'border-white/10 bg-white/[0.06] hover:bg-white/15'
+                  }`}
+                  title="Customize terminal, dock & background (saved to localStorage)"
+                >
+                  <Palette className="h-3.5 w-3.5 terminal-accent-text" />
+                  <span className="hidden sm:inline">Theme</span>
+                </button>
+
+                <Link
+                  to="/admin"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.06] px-2 py-1 font-mono text-[11px] transition hover:border-sky-400/50 hover:bg-sky-500/20 hover:text-sky-200"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 terminal-accent-text" />
+                  <span>Admin</span>
+                </Link>
+              </>
+            )}
+          </div>
+        </header>
+      </div>
+
+      {isAuthorizedAdmin && (
+        <QuickThemePopover isOpen={themeOpen} onClose={() => setThemeOpen(false)} />
+      )}
+
+      {/* Desktop Canvas Content */}
+      <main
+        className={`relative z-10 flex flex-1 items-center justify-center transition-all duration-200 ${mainDockPaddingClass}`}
+      >
+        {children}
+      </main>
+    </div>
+  );
+};
