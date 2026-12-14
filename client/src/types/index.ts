@@ -308,6 +308,30 @@ export interface LocalTerminalPrefs {
 export type RoundingMode = 'nearest' | 'ceil' | 'floor';
 export type CountryRegion = 'egypt' | 'gcc' | 'other';
 export type QuotationStatus = 'pending' | 'under_review' | 'approved' | 'rejected';
+
+export type PreferredContactMethod =
+  | 'whatsapp'
+  | 'email'
+  | 'online_meeting'
+  | 'phone_call';
+
+export interface QuotationReferenceLink {
+  label: string;
+  url: string;
+}
+
+export interface QuotationReferenceImage {
+  url: string;
+  fileName: string;
+  bytes?: number;
+}
+
+export interface QuotationBriefDocument {
+  url: string;
+  fileName: string;
+  mimeType: string;
+  bytes: number;
+}
 export type DeliveryStage =
   | 'submitted'
   | 'under_review'
@@ -552,9 +576,13 @@ export interface QuotationItem {
   clientName: string;
   clientEmail: string;
   clientPhone: string;
+  preferredContactMethod?: PreferredContactMethod;
   company: string;
   projectNotes: string;
   preferredTimeline: string;
+  referenceLinks?: QuotationReferenceLink[];
+  referenceImages?: QuotationReferenceImage[];
+  briefDocument?: QuotationBriefDocument | null;
   countryCode: string;
   countryName: string;
   region: CountryRegion;
@@ -629,9 +657,13 @@ export interface TrackedOrderMultiplier {
 export interface TrackedProjectResult {
   referenceCode: string;
   clientName: string;
+  preferredContactMethod?: PreferredContactMethod;
   company: string;
   preferredTimeline: string;
   projectNotes: string;
+  referenceLinks?: QuotationReferenceLink[];
+  referenceImages?: QuotationReferenceImage[];
+  briefDocument?: QuotationBriefDocument | null;
   status: QuotationStatus;
   deliveryStage: DeliveryStage;
   deliveryProgressPercent: number;

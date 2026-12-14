@@ -1152,7 +1152,7 @@ export const AppearanceManager: React.FC = () => {
                   ['skills', 'Skills', 'Show skills.json'],
                   ['education', 'Education', 'Show credentials.txt'],
                   ['testimonials', 'Testimonials', 'Show testimonials.md'],
-                  ['quote', 'Quote Estimator', 'Show ./quote regional estimator'],
+                  ['quote', 'Freelance', 'Show ./freelance estimator & tracker'],
                   ['contact', 'Contact', 'Show ./send-message.sh'],
                 ] as const
               ).map(([key, label, desc]) => (

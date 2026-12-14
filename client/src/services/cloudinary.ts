@@ -227,3 +227,76 @@ export async function uploadPublicTestimonialAvatar(
 
   return res.data;
 }
+
+const QUOTATION_REF_IMAGE_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+const QUOTATION_BRIEF_DOC_MAX_BYTES = 10 * 1024 * 1024; // 10 MB
+
+export interface QuotationImageUploadResult {
+  url: string;
+  fileName: string;
+  bytes: number;
+  provider: string;
+}
+
+export interface QuotationBriefDocUploadResult {
+  url: string;
+  fileName: string;
+  mimeType: string;
+  bytes: number;
+}
+
+export async function uploadPublicQuotationImage(
+  file: File,
+  onProgress?: (percent: number) => void
+): Promise<QuotationImageUploadResult> {
+  const allowedTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+  const lower = file.name.toLowerCase();
+  const validExt = /\.(png|jpe?g|webp|gif)$/i.test(lower);
+  if (!allowedTypes.includes(file.type) && !validExt) {
+    throw new Error('Unsupported image format. Please upload PNG, JPG, WebP, or GIF.');
+  }
+  if (file.size > QUOTATION_REF_IMAGE_MAX_BYTES) {
+    const mb = (file.size / (1024 * 1024)).toFixed(2);
+    throw new Error(`Image is too large (${mb} MB). Maximum size is 5 MB.`);
+  }
+
+  const fd = new FormData();
+  fd.append('file', file);
+
+  const res = (await uploadWithXhr(`${API_BASE}/quotations/public/upload-reference-image`, fd, {
+    withCredentials: false,
+    onProgress,
+  })) as { data: QuotationImageUploadResult };
+
+  return res.data;
+}
+
+export async function uploadPublicBriefDocument(
+  file: File,
+  onProgress?: (percent: number) => void
+): Promise<QuotationBriefDocUploadResult> {
+  const lower = file.name.toLowerCase();
+  const allowedMimes = [
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ];
+  const validExt = /\.(pdf|doc|docx)$/i.test(lower);
+  if (!allowedMimes.includes(file.type) && !validExt) {
+    throw new Error('Unsupported document format. Please upload a PDF (.pdf) or Word (.doc, .docx) file.');
+  }
+  if (file.size > QUOTATION_BRIEF_DOC_MAX_BYTES) {
+    const mb = (file.size / (1024 * 1024)).toFixed(2);
+    throw new Error(`Brief document is too large (${mb} MB). Maximum allowed size is 10 MB.`);
+  }
+
+  const fd = new FormData();
+  fd.append('file', file);
+
+  const res = (await uploadWithXhr(`${API_BASE}/quotations/public/upload-brief-doc`, fd, {
+    withCredentials: false,
+    onProgress,
+  })) as { data: QuotationBriefDocUploadResult };
+
+  return res.data;
+}

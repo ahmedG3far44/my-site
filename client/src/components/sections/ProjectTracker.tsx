@@ -7,8 +7,12 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  ExternalLink,
   FileSpreadsheet,
+  FileText,
+  Image as ImageIcon,
   Layers,
+  Link2,
   MessageSquare,
   Plug,
   RefreshCw,
@@ -18,6 +22,7 @@ import {
 } from 'lucide-react';
 import { DeliveryStage, TrackedProjectResult } from '../../types';
 import { api, ApiError } from '../../services/api';
+import { formatFileSize, getContactMethodMeta } from '../../data/contactMethods';
 import { formatCurrencyAmount, formatUtcTimestamp } from '../../utils/currencyFormat';
 import { Button, Card, ErrorMessage } from '../ui';
 
@@ -615,22 +620,114 @@ export const ProjectTracker: React.FC<ProjectTrackerProps> = ({ initialReference
               </div>
             </div>
 
-            {(tracked.preferredTimeline || tracked.projectNotes) && (
-              <div className="space-y-2 border-t border-white/10 pt-4 text-xs">
-                {tracked.preferredTimeline && (
-                  <p className="opacity-85">
-                    <span className="font-mono text-[11px] opacity-65">Preferred Timeline: </span>
-                    <strong>{tracked.preferredTimeline}</strong>
-                  </p>
-                )}
+            {(tracked.preferredTimeline ||
+              tracked.projectNotes ||
+              tracked.preferredContactMethod ||
+              (tracked.referenceLinks && tracked.referenceLinks.length > 0) ||
+              (tracked.referenceImages && tracked.referenceImages.length > 0) ||
+              tracked.briefDocument) && (
+              <div className="space-y-3 border-t border-white/10 pt-4 text-xs">
+                <div className="flex flex-wrap gap-x-5 gap-y-1.5">
+                  {tracked.preferredContactMethod && (
+                    <p className="opacity-85">
+                      <span className="font-mono text-[11px] opacity-65">Preferred Contact: </span>
+                      <strong className="terminal-accent-text">
+                        {getContactMethodMeta(tracked.preferredContactMethod).label}
+                      </strong>
+                    </p>
+                  )}
+                  {tracked.preferredTimeline && (
+                    <p className="opacity-85">
+                      <span className="font-mono text-[11px] opacity-65">Preferred Timeline: </span>
+                      <strong>{tracked.preferredTimeline}</strong>
+                    </p>
+                  )}
+                </div>
+
                 {tracked.projectNotes && (
                   <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
                     <p className="font-mono text-[10px] uppercase tracking-wider opacity-55">
-                      Submitted Project Notes
+                      Submitted Project Brief
                     </p>
                     <p className="mt-1 whitespace-pre-wrap leading-relaxed opacity-85">
                       {tracked.projectNotes}
                     </p>
+                  </div>
+                )}
+
+                {tracked.briefDocument && (
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <FileText className="h-4 w-4 shrink-0 terminal-accent-text" />
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold">{tracked.briefDocument.fileName}</p>
+                        {tracked.briefDocument.bytes > 0 && (
+                          <p className="font-mono text-[10px] opacity-60">
+                            {formatFileSize(tracked.briefDocument.bytes)}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <a
+                      href={tracked.briefDocument.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/15 bg-white/[0.05] px-2.5 py-1 font-mono text-[11px] terminal-accent-text transition hover:bg-white/10"
+                    >
+                      <span>Open Brief</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                )}
+
+                {tracked.referenceLinks && tracked.referenceLinks.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider opacity-60">
+                      <Link2 className="h-3 w-3 terminal-accent-text" />
+                      Submitted Reference URLs ({tracked.referenceLinks.length})
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {tracked.referenceLinks.map((link, idx) => (
+                        <a
+                          key={`${link.url}-${idx}`}
+                          href={link.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 font-mono text-[11px] transition hover:border-white/25 hover:bg-white/10"
+                        >
+                          <span>{link.label || link.url}</span>
+                          <ExternalLink className="h-3 w-3 terminal-accent-text" />
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {tracked.referenceImages && tracked.referenceImages.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider opacity-60">
+                      <ImageIcon className="h-3 w-3 terminal-accent-text" />
+                      Reference Images ({tracked.referenceImages.length})
+                    </p>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {tracked.referenceImages.map((img, idx) => (
+                        <a
+                          key={`${img.url}-${idx}`}
+                          href={img.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="group overflow-hidden rounded-lg border border-white/10 bg-black/35"
+                        >
+                          <div className="aspect-video w-full overflow-hidden">
+                            <img
+                              src={img.url}
+                              alt={img.fileName || `Reference ${idx + 1}`}
+                              className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                            />
+                          </div>
+                        </a>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>

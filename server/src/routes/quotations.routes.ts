@@ -1,12 +1,129 @@
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import { Router, Request, Response, NextFunction } from 'express';
+import multer, { MulterError } from 'multer';
 import { DeliveryStage, IQuotation, Quotation, QuotationStatus } from '../models/Quotation';
 import { authenticate, authorize } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { submitQuotationSchema, updateQuotationAdminSchema } from '../schemas/validation';
 import { calculateRegionalQuotation } from '../services/pricingEngine.service';
+import { cloudinary, isCloudinaryConfigured } from '../config/cloudinary';
 
 const router = Router();
+
+const MB = 1024 * 1024;
+const REF_IMAGE_MAX_BYTES = 5 * MB;
+const BRIEF_DOC_MAX_BYTES = 10 * MB;
+
+const quotationImagesDir = path.join(process.cwd(), 'uploads', 'quotations', 'images');
+const quotationBriefsDir = path.join(process.cwd(), 'uploads', 'quotations', 'briefs');
+if (!fs.existsSync(quotationImagesDir)) {
+  fs.mkdirSync(quotationImagesDir, { recursive: true });
+}
+if (!fs.existsSync(quotationBriefsDir)) {
+  fs.mkdirSync(quotationBriefsDir, { recursive: true });
+}
+
+const ALLOWED_IMAGE_MIMES: Record<string, string[]> = {
+  'image/png': ['.png'],
+  'image/jpeg': ['.jpg', '.jpeg'],
+  'image/webp': ['.webp'],
+  'image/gif': ['.gif'],
+};
+
+const ALLOWED_BRIEF_MIMES: Record<string, string[]> = {
+  'application/pdf': ['.pdf'],
+  'application/msword': ['.doc'],
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
+};
+
+const refImageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: REF_IMAGE_MAX_BYTES },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    const allowedExts = ALLOWED_IMAGE_MIMES[file.mimetype];
+    if (allowedExts && (!ext || allowedExts.includes(ext))) {
+      cb(null, true);
+    } else {
+      cb(new Error('Unsupported image format. Please upload PNG, JPG, WebP, or GIF (max 5 MB).'));
+    }
+  },
+});
+
+const briefDocUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: BRIEF_DOC_MAX_BYTES },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    const allowedExts = ALLOWED_BRIEF_MIMES[file.mimetype];
+    // Some browsers report application/octet-stream for .doc/.docx, so verify extension fallback too
+    const validByMime = Boolean(allowedExts && (!ext || allowedExts.includes(ext)));
+    const validByExtFallback =
+      file.mimetype === 'application/octet-stream' && ['.pdf', '.doc', '.docx'].includes(ext);
+
+    if (validByMime || validByExtFallback) {
+      cb(null, true);
+    } else {
+      cb(
+        new Error(
+          'Unsupported document format. Please upload a PDF (.pdf) or Word (.doc, .docx) file up to 10 MB.'
+        )
+      );
+    }
+  },
+});
+
+function handleRefImageMulter(req: Request, res: Response, next: NextFunction): void {
+  refImageUpload.single('file')(req, res, (err: unknown) => {
+    if (!err) {
+      next();
+      return;
+    }
+    if (err instanceof MulterError && err.code === 'LIMIT_FILE_SIZE') {
+      res.status(400).json({
+        success: false,
+        code: 'FILE_TOO_LARGE',
+        message: 'Reference image exceeds the maximum size of 5 MB.',
+      });
+      return;
+    }
+    res.status(400).json({
+      success: false,
+      code: 'UNSUPPORTED_FORMAT',
+      message:
+        err instanceof Error
+          ? err.message
+          : 'Please upload a valid PNG, JPG, WebP, or GIF image (max 5 MB).',
+    });
+  });
+}
+
+function handleBriefDocMulter(req: Request, res: Response, next: NextFunction): void {
+  briefDocUpload.single('file')(req, res, (err: unknown) => {
+    if (!err) {
+      next();
+      return;
+    }
+    if (err instanceof MulterError && err.code === 'LIMIT_FILE_SIZE') {
+      res.status(400).json({
+        success: false,
+        code: 'FILE_TOO_LARGE',
+        message: 'Brief document exceeds the maximum size of 10 MB.',
+      });
+      return;
+    }
+    res.status(400).json({
+      success: false,
+      code: 'UNSUPPORTED_FORMAT',
+      message:
+        err instanceof Error
+          ? err.message
+          : 'Only PDF (.pdf) and Word (.doc, .docx) files up to 10 MB are allowed.',
+    });
+  });
+}
 
 const STAGE_DEFAULT_PROGRESS: Record<DeliveryStage, number> = {
   submitted: 10,
@@ -115,9 +232,13 @@ function buildPublicTrackingPayload(quotation: IQuotation) {
   return {
     referenceCode: quotation.referenceCode,
     clientName: quotation.clientName,
+    preferredContactMethod: quotation.preferredContactMethod || 'whatsapp',
     company: quotation.company || '',
     preferredTimeline: quotation.preferredTimeline || '',
     projectNotes: quotation.projectNotes || '',
+    referenceLinks: quotation.referenceLinks || [],
+    referenceImages: quotation.referenceImages || [],
+    briefDocument: quotation.briefDocument || null,
     status: quotation.status,
     deliveryStage,
     deliveryProgressPercent,
@@ -181,6 +302,139 @@ function buildPublicTrackingPayload(quotation: IQuotation) {
   };
 }
 
+// POST /api/quotations/public/upload-reference-image — public upload for client reference screenshots/designs
+router.post(
+  '/public/upload-reference-image',
+  handleRefImageMulter,
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const file = req.file;
+      if (!file) {
+        res.status(400).json({
+          success: false,
+          code: 'NO_FILE',
+          message: 'Please select an image to upload.',
+        });
+        return;
+      }
+
+      if (isCloudinaryConfigured) {
+        const result = await new Promise<{
+          secure_url: string;
+          public_id: string;
+          bytes: number;
+        }>((resolve, reject) => {
+          const stream = cloudinary.uploader.upload_stream(
+            {
+              folder: 'terminal-portfolio/quotation-references',
+              resource_type: 'image',
+            },
+            (err, uploadResult) => {
+              if (err || !uploadResult) {
+                reject(err || new Error('Cloudinary upload failed'));
+              } else {
+                resolve({
+                  secure_url: uploadResult.secure_url,
+                  public_id: uploadResult.public_id,
+                  bytes: uploadResult.bytes,
+                });
+              }
+            }
+          );
+          stream.end(file.buffer);
+        });
+
+        res.status(201).json({
+          success: true,
+          message: 'Reference image uploaded.',
+          data: {
+            url: result.secure_url,
+            fileName: file.originalname || 'reference-image',
+            bytes: result.bytes,
+            provider: 'cloudinary',
+          },
+        });
+        return;
+      }
+
+      const ext =
+        path.extname(file.originalname || '').toLowerCase() ||
+        ALLOWED_IMAGE_MIMES[file.mimetype]?.[0] ||
+        '.png';
+      const safeName = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`;
+      const destination = path.join(quotationImagesDir, safeName);
+      await fs.promises.writeFile(destination, file.buffer);
+
+      const baseUrl = `${req.protocol}://${req.get('host')}`;
+      res.status(201).json({
+        success: true,
+        message: 'Reference image uploaded.',
+        data: {
+          url: `${baseUrl}/uploads/quotations/images/${safeName}`,
+          fileName: file.originalname || safeName,
+          bytes: file.size,
+          provider: 'local',
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// POST /api/quotations/public/upload-brief-doc — public upload for client project brief (.pdf, .doc, .docx)
+router.post(
+  '/public/upload-brief-doc',
+  handleBriefDocMulter,
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const file = req.file;
+      if (!file) {
+        res.status(400).json({
+          success: false,
+          code: 'NO_FILE',
+          message: 'Please select a PDF or Word document to upload.',
+        });
+        return;
+      }
+
+      const rawExt = path.extname(file.originalname || '').toLowerCase();
+      const ext = ['.pdf', '.doc', '.docx'].includes(rawExt)
+        ? rawExt
+        : ALLOWED_BRIEF_MIMES[file.mimetype]?.[0] || '.pdf';
+
+      const safeBase = path
+        .basename(file.originalname || 'project-brief', rawExt || ext)
+        .replace(/[^a-zA-Z0-9_-]+/g, '-')
+        .slice(0, 48);
+      const safeName = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}-${safeBase || 'brief'}${ext}`;
+      const destination = path.join(quotationBriefsDir, safeName);
+      await fs.promises.writeFile(destination, file.buffer);
+
+      const resolvedMime =
+        ext === '.pdf'
+          ? 'application/pdf'
+          : ext === '.doc'
+            ? 'application/msword'
+            : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+      const baseUrl = `${req.protocol}://${req.get('host')}`;
+      res.status(201).json({
+        success: true,
+        message: 'Project brief document uploaded.',
+        data: {
+          url: `${baseUrl}/uploads/quotations/briefs/${safeName}`,
+          fileName: file.originalname || safeName,
+          mimeType: resolvedMime,
+          bytes: file.size,
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 // GET /api/quotations/track/:referenceCode — public client lookup by Reference ID (no internal admin notes exposed)
 router.get(
   '/track/:referenceCode',
@@ -237,9 +491,13 @@ router.post(
         clientName,
         clientEmail,
         clientPhone,
+        preferredContactMethod,
         company,
         projectNotes,
         preferredTimeline,
+        referenceLinks,
+        referenceImages,
+        briefDocument,
         disclaimerAcknowledged,
       } = req.body;
 
@@ -259,9 +517,13 @@ router.post(
         clientName,
         clientEmail,
         clientPhone,
+        preferredContactMethod: preferredContactMethod || 'whatsapp',
         company,
         projectNotes,
         preferredTimeline,
+        referenceLinks: referenceLinks || [],
+        referenceImages: referenceImages || [],
+        briefDocument: briefDocument || null,
         countryCode: calc.country.code,
         countryName: calc.country.name,
         region: calc.country.region,

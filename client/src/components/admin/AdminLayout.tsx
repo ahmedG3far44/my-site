@@ -33,7 +33,7 @@ const NAV_ITEMS = [
   { to: '/admin/education', label: 'Education', icon: GraduationCap },
   { to: '/admin/testimonials', label: 'Testimonials', icon: MessageSquareQuote },
   { to: '/admin/pricing', label: 'Pricing Engine', icon: BadgeDollarSign },
-  { to: '/admin/quotations', label: 'Quotations', icon: FileSpreadsheet },
+  { to: '/admin/quotations', label: 'Client Freelance', icon: FileSpreadsheet },
   { to: '/admin/contact', label: 'Contact & Inbox', icon: Mail },
 ];
 

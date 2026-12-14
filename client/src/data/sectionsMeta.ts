@@ -60,11 +60,11 @@ export const SECTIONS_META: SectionMeta[] = [
   },
   {
     id: 'quote',
-    label: 'Estimate',
-    command: './quote',
-    path: 'quote',
-    aliases: ['quote', './quote', 'pricing', 'estimate', 'calculator', 'budget'],
-    description: 'Regional project pricing & quotation estimator',
+    label: 'Freelance',
+    command: './freelance',
+    path: 'freelance',
+    aliases: ['freelance', './freelance', 'quote', './quote', 'pricing', 'estimate', 'calculator', 'budget'],
+    description: 'Freelance project estimator & live delivery tracker',
   },
   {
     id: 'contact',

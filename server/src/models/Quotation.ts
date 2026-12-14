@@ -3,6 +3,30 @@ import { CountryRegion, RoundingMode } from './PricingConfig';
 
 export type QuotationStatus = 'pending' | 'under_review' | 'approved' | 'rejected';
 
+export type PreferredContactMethod =
+  | 'whatsapp'
+  | 'email'
+  | 'online_meeting'
+  | 'phone_call';
+
+export interface IQuotationReferenceLink {
+  label: string;
+  url: string;
+}
+
+export interface IQuotationReferenceImage {
+  url: string;
+  fileName: string;
+  bytes?: number;
+}
+
+export interface IQuotationBriefDocument {
+  url: string;
+  fileName: string;
+  mimeType: string;
+  bytes: number;
+}
+
 export type DeliveryStage =
   | 'submitted'
   | 'under_review'
@@ -52,9 +76,13 @@ export interface IQuotation extends Document {
   clientName: string;
   clientEmail: string;
   clientPhone: string;
+  preferredContactMethod: PreferredContactMethod;
   company: string;
   projectNotes: string;
   preferredTimeline: string;
+  referenceLinks: IQuotationReferenceLink[];
+  referenceImages: IQuotationReferenceImage[];
+  briefDocument?: IQuotationBriefDocument | null;
   countryCode: string;
   countryName: string;
   region: CountryRegion;
@@ -159,15 +187,50 @@ const EffortEstimateSchema = new Schema<IQuotationEffortEstimate>(
   { _id: false }
 );
 
+const ReferenceLinkSchema = new Schema<IQuotationReferenceLink>(
+  {
+    label: { type: String, default: '', trim: true },
+    url: { type: String, required: true, trim: true },
+  },
+  { _id: false }
+);
+
+const ReferenceImageSchema = new Schema<IQuotationReferenceImage>(
+  {
+    url: { type: String, required: true, trim: true },
+    fileName: { type: String, default: '', trim: true },
+    bytes: { type: Number, default: 0 },
+  },
+  { _id: false }
+);
+
+const BriefDocumentSchema = new Schema<IQuotationBriefDocument>(
+  {
+    url: { type: String, required: true, trim: true },
+    fileName: { type: String, required: true, trim: true },
+    mimeType: { type: String, default: 'application/pdf', trim: true },
+    bytes: { type: Number, default: 0 },
+  },
+  { _id: false }
+);
+
 const QuotationSchema = new Schema<IQuotation>(
   {
     referenceCode: { type: String, required: true, unique: true, index: true },
     clientName: { type: String, required: true, trim: true },
     clientEmail: { type: String, required: true, trim: true, lowercase: true },
     clientPhone: { type: String, default: '', trim: true },
+    preferredContactMethod: {
+      type: String,
+      enum: ['whatsapp', 'email', 'online_meeting', 'phone_call'],
+      default: 'whatsapp',
+    },
     company: { type: String, default: '', trim: true },
     projectNotes: { type: String, default: '', trim: true },
     preferredTimeline: { type: String, default: '', trim: true },
+    referenceLinks: { type: [ReferenceLinkSchema], default: [] },
+    referenceImages: { type: [ReferenceImageSchema], default: [] },
+    briefDocument: { type: BriefDocumentSchema, default: null },
     countryCode: { type: String, required: true, uppercase: true },
     countryName: { type: String, required: true },
     region: { type: String, enum: ['egypt', 'gcc', 'other'], required: true },

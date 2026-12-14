@@ -44,14 +44,22 @@ export function createApp(): express.Express {
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-  // Static uploads folder (ensure PDF resumes render inline when opened in new tab)
+  // Static uploads folder (ensure PDF renders inline and Word docs have proper MIME types)
   app.use(
     '/uploads',
     express.static(path.join(process.cwd(), 'uploads'), {
       setHeaders: (res, filePath) => {
-        if (filePath.toLowerCase().endsWith('.pdf')) {
+        const lower = filePath.toLowerCase();
+        if (lower.endsWith('.pdf')) {
           res.setHeader('Content-Type', 'application/pdf');
           res.setHeader('Content-Disposition', 'inline');
+        } else if (lower.endsWith('.doc')) {
+          res.setHeader('Content-Type', 'application/msword');
+        } else if (lower.endsWith('.docx')) {
+          res.setHeader(
+            'Content-Type',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+          );
         }
       },
     })

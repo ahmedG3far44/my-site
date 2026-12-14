@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle,
   ArrowRight,
   BadgePercent,
-  CheckCircle2,
   Clock,
   Coins,
   Globe,
@@ -579,21 +577,6 @@ export const PricingManager: React.FC = () => {
 
               {rateStatus && (
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/60 px-3.5 py-2.5 text-xs">
-                    <span className="text-slate-400">Cache Health</span>
-                    {rateStatus.hasCachedRates && !rateStatus.isStale ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono font-semibold text-emerald-300">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Fresh Cached Rates
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 font-mono font-semibold text-amber-300">
-                        <AlertTriangle className="h-3.5 w-3.5" />
-                        {rateStatus.hasCachedRates ? 'Stale Fallback Cache' : 'Rates Unavailable'}
-                      </span>
-                    )}
-                  </div>
-
                   {rateStatus.staleWarning && (
                     <div className="rounded-xl border border-amber-500/35 bg-amber-950/40 p-3 text-xs text-amber-200">
                       {rateStatus.staleWarning}

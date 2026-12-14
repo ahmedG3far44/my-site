@@ -46,7 +46,7 @@ export const PortfolioPage: React.FC = () => {
 
   return (
     <>
-      {isLoading && <LoadingSpinner fullScreen label="Booting Portfolio OS..." />}
+      {isLoading && <LoadingSpinner fullScreen variant="terminal" label="Booting Portfolio OS..." />}
       <DesktopShell
         terminalMinimized={terminalMinimized}
         onRestoreTerminal={() => setTerminalMinimized(false)}

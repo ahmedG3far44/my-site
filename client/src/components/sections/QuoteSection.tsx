@@ -13,45 +13,84 @@ import {
   ChevronUp,
   Clock,
   Copy,
+  ExternalLink,
+  FileText,
   Globe,
+  Image as ImageIcon,
   Info,
   Layers,
+  Link2,
   Loader2,
+  Mail,
+  MessageCircle,
+  PhoneCall,
   Plug,
+  Plus,
   PlusCircle,
   RefreshCw,
   Search,
   Send,
   Sliders,
   Sparkles,
+  Trash2,
+  UploadCloud,
+  Video,
+  X,
 } from 'lucide-react';
 import {
   CalculatedQuotationResult,
+  PreferredContactMethod,
   PublicCountryOption,
   PublicPricingCatalog,
+  QuotationBriefDocument,
   QuotationItem,
+  QuotationReferenceImage,
+  QuotationReferenceLink,
 } from '../../types';
 import { api, ApiError } from '../../services/api';
 import {
+  uploadPublicBriefDocument,
+  uploadPublicQuotationImage,
+} from '../../services/cloudinary';
+import { CONTACT_METHODS, formatFileSize, getContactMethodMeta } from '../../data/contactMethods';
+import { getPhoneCountryByIso, PHONE_COUNTRIES } from '../../data/phoneCountries';
+import {
   formatCurrencyAmount,
-  formatExchangeRate,
   formatUsd,
   formatUtcTimestamp,
 } from '../../utils/currencyFormat';
-import { Button, Card, ErrorMessage, Input, LoadingSpinner, Textarea } from '../ui';
+import {
+  Button,
+  Card,
+  ErrorMessage,
+  Input,
+  LoadingSpinner,
+  PhoneCountryInput,
+  Textarea,
+} from '../ui';
 import { ProjectTracker, saveRecentTrackedReference } from './ProjectTracker';
 
 const clientDetailsSchema = z.object({
   clientName: z.string().trim().min(2, 'Please enter your name (at least 2 characters)'),
   clientEmail: z.string().trim().email('Please enter a valid email address'),
   clientPhone: z.string().trim().max(40).default(''),
+  preferredContactMethod: z
+    .enum(['whatsapp', 'email', 'online_meeting', 'phone_call'])
+    .default('whatsapp'),
   company: z.string().trim().max(120).default(''),
   preferredTimeline: z.string().trim().max(100).default(''),
-  projectNotes: z.string().trim().max(3000).default(''),
+  projectNotes: z.string().trim().max(5000).default(''),
   disclaimerAcknowledged: z
     .boolean()
     .refine((v) => v === true, 'Please acknowledge that this is an estimate pending approval'),
 });
+
+const CONTACT_METHOD_ICON: Record<PreferredContactMethod, React.ReactNode> = {
+  whatsapp: <MessageCircle className="h-4 w-4" />,
+  email: <Mail className="h-4 w-4" />,
+  online_meeting: <Video className="h-4 w-4" />,
+  phone_call: <PhoneCall className="h-4 w-4" />,
+};
 
 const REGION_LABEL: Record<PublicCountryOption['region'], string> = {
   egypt: 'Egypt',
@@ -87,15 +126,38 @@ export const QuoteSection: React.FC = () => {
 
   // Client quotation submission state
   const [showSubmitForm, setShowSubmitForm] = useState(false);
+  const [phoneCountryIso, setPhoneCountryIso] = useState<string>('EG');
+  const [phoneCountryManual, setPhoneCountryManual] = useState<boolean>(false);
+  const [phoneLocalNumber, setPhoneLocalNumber] = useState<string>('');
   const [clientForm, setClientForm] = useState({
     clientName: '',
     clientEmail: '',
-    clientPhone: '',
+    preferredContactMethod: 'whatsapp' as PreferredContactMethod,
     company: '',
     preferredTimeline: '',
     projectNotes: '',
     disclaimerAcknowledged: false,
   });
+
+  // References, images & brief document state
+  const [referenceLinks, setReferenceLinks] = useState<QuotationReferenceLink[]>([]);
+  const [draftLinkLabel, setDraftLinkLabel] = useState('');
+  const [draftLinkUrl, setDraftLinkUrl] = useState('');
+  const [linkError, setLinkError] = useState<string | null>(null);
+
+  const [referenceImages, setReferenceImages] = useState<QuotationReferenceImage[]>([]);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [imageUploadProgress, setImageUploadProgress] = useState(0);
+  const [imageUploadError, setImageUploadError] = useState<string | null>(null);
+
+  const [briefDocument, setBriefDocument] = useState<QuotationBriefDocument | null>(null);
+  const [uploadingBrief, setUploadingBrief] = useState(false);
+  const [briefUploadProgress, setBriefUploadProgress] = useState(0);
+  const [briefUploadError, setBriefUploadError] = useState<string | null>(null);
+
+  const refImageInputRef = useRef<HTMLInputElement | null>(null);
+  const briefDocInputRef = useRef<HTMLInputElement | null>(null);
+
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -248,28 +310,147 @@ export const QuoteSection: React.FC = () => {
     };
   }, [catalog]);
 
+  // Keep phone country dial code synced with selected billing country until overridden by user
+  useEffect(() => {
+    if (phoneCountryManual) return;
+    if (PHONE_COUNTRIES.some((c) => c.iso === countryCode)) {
+      setPhoneCountryIso(countryCode);
+    }
+  }, [countryCode, phoneCountryManual]);
+
+  const handleAddReferenceLink = () => {
+    setLinkError(null);
+    const rawUrl = draftLinkUrl.trim();
+    if (!rawUrl) {
+      setLinkError('Please enter a project or design URL.');
+      return;
+    }
+    if (referenceLinks.length >= 10) {
+      setLinkError('You can attach up to 10 reference links.');
+      return;
+    }
+
+    const normalizedUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+    try {
+      const parsed = new URL(normalizedUrl);
+      if (!['http:', 'https:'].includes(parsed.protocol)) {
+        throw new Error('Invalid protocol');
+      }
+    } catch {
+      setLinkError('Please enter a valid URL (e.g. https://figma.com/... or https://example.com).');
+      return;
+    }
+
+    const cleanLabel = draftLinkLabel.trim() || normalizedUrl.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0];
+    setReferenceLinks((prev) => [...prev, { label: cleanLabel, url: normalizedUrl }]);
+    setDraftLinkLabel('');
+    setDraftLinkUrl('');
+  };
+
+  const handleUploadReferenceImages = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    setImageUploadError(null);
+    const remainingSlots = Math.max(0, 6 - referenceImages.length);
+    if (remainingSlots === 0) {
+      setImageUploadError('Maximum of 6 reference images reached.');
+      return;
+    }
+
+    const toUpload = files.slice(0, remainingSlots);
+    setUploadingImage(true);
+    setImageUploadProgress(0);
+
+    try {
+      for (let i = 0; i < toUpload.length; i += 1) {
+        const file = toUpload[i];
+        const uploaded = await uploadPublicQuotationImage(file, (pct) => {
+          const overall = Math.round(((i + pct / 100) / toUpload.length) * 100);
+          setImageUploadProgress(overall);
+        });
+        setReferenceImages((prev) => [
+          ...prev,
+          { url: uploaded.url, fileName: uploaded.fileName, bytes: uploaded.bytes },
+        ]);
+      }
+    } catch (err) {
+      setImageUploadError(
+        err instanceof Error ? err.message : 'Failed to upload reference image.'
+      );
+    } finally {
+      setUploadingImage(false);
+      setImageUploadProgress(0);
+    }
+  };
+
+  const handleUploadBriefDoc = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setBriefUploadError(null);
+    setUploadingBrief(true);
+    setBriefUploadProgress(0);
+    try {
+      const uploaded = await uploadPublicBriefDocument(file, (pct) => {
+        setBriefUploadProgress(pct);
+      });
+      setBriefDocument(uploaded);
+    } catch (err) {
+      setBriefUploadError(
+        err instanceof Error ? err.message : 'Failed to upload brief document.'
+      );
+    } finally {
+      setUploadingBrief(false);
+      setBriefUploadProgress(0);
+    }
+  };
+
   const handleSubmitQuotation = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting || !calculation) return;
+    if (isSubmitting || uploadingImage || uploadingBrief || !calculation) return;
 
     setSubmitError(null);
     setFieldErrors({});
 
-    const parsed = clientDetailsSchema.safeParse(clientForm);
+    const selectedPhoneCountry = getPhoneCountryByIso(phoneCountryIso);
+    const cleanedLocal = phoneLocalNumber.trim().replace(/^0+/, '');
+    const formattedPhone = cleanedLocal ? `${selectedPhoneCountry.dialCode} ${cleanedLocal}` : '';
+
+    const parsed = clientDetailsSchema.safeParse({
+      ...clientForm,
+      clientPhone: formattedPhone,
+    });
+
+    const nextErrors: Record<string, string> = {};
     if (!parsed.success) {
-      const next: Record<string, string> = {};
       for (const issue of parsed.error.issues) {
         const key = String(issue.path[0] || 'form');
-        if (!next[key]) next[key] = issue.message;
+        if (!nextErrors[key]) nextErrors[key] = issue.message;
       }
-      setFieldErrors(next);
+    }
+
+    if (
+      (clientForm.preferredContactMethod === 'whatsapp' ||
+        clientForm.preferredContactMethod === 'phone_call') &&
+      !cleanedLocal
+    ) {
+      nextErrors.clientPhone = `Please enter your ${
+        clientForm.preferredContactMethod === 'whatsapp' ? 'WhatsApp' : 'phone'
+      } number since it is your preferred contact method.`;
+    }
+
+    if (Object.keys(nextErrors).length > 0 || !parsed.success) {
+      setFieldErrors(nextErrors);
       setSubmitError('Please review the highlighted fields before submitting.');
       return;
     }
 
     setIsSubmitting(true);
     try {
-      // Strictly send ONLY selection IDs, countryCode, and client contact details — NEVER prices!
+      // Strictly send ONLY selection IDs, countryCode, contact preferences & brief data — NEVER prices!
       const res = await api.post<{
         success: boolean;
         message: string;
@@ -283,6 +464,9 @@ export const QuoteSection: React.FC = () => {
         scaleId,
         extraServiceIds,
         ...parsed.data,
+        referenceLinks,
+        referenceImages,
+        briefDocument,
       });
 
       setSubmittedQuote(res.data);
@@ -303,15 +487,25 @@ export const QuoteSection: React.FC = () => {
   const handleStartNewEstimate = () => {
     setSubmittedQuote(null);
     setShowSubmitForm(false);
+    setPhoneLocalNumber('');
+    setPhoneCountryManual(false);
     setClientForm({
       clientName: '',
       clientEmail: '',
-      clientPhone: '',
+      preferredContactMethod: 'whatsapp',
       company: '',
       preferredTimeline: '',
       projectNotes: '',
       disclaimerAcknowledged: false,
     });
+    setReferenceLinks([]);
+    setDraftLinkLabel('');
+    setDraftLinkUrl('');
+    setLinkError(null);
+    setReferenceImages([]);
+    setImageUploadError(null);
+    setBriefDocument(null);
+    setBriefUploadError(null);
     setFieldErrors({});
     setSubmitError(null);
   };
@@ -337,7 +531,7 @@ export const QuoteSection: React.FC = () => {
     return (
       <div className="space-y-6">
         <div className="border-b border-white/10 pb-3.5">
-          <h2 className="text-xl font-bold sm:text-2xl">Freelance Projects &amp; Quotes</h2>
+          <h2 className="text-xl font-bold sm:text-2xl">Freelance Projects</h2>
           <p className="mt-1 text-xs leading-relaxed opacity-75 sm:text-sm">
             Choose whether you want to start a new freelance project estimate or track the live
             progress of an existing submitted project.
@@ -530,112 +724,99 @@ export const QuoteSection: React.FC = () => {
               </div>
             </div>
 
-            {/* 3-Column Locked Snapshot Highlights */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {/* 2-Column Estimate & Duration Highlights */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="quote-summary-hero rounded-xl p-4">
                 <p className="font-mono text-[10px] uppercase tracking-wider opacity-65">
-                  Estimated Total ({submittedQuote.currencyCode})
+                  Estimated Total
                 </p>
                 <p className="mt-1 font-mono text-2xl font-bold terminal-accent-text tabular-nums">
                   {formattedFinal}
                 </p>
                 <p className="mt-0.5 font-mono text-[11px] opacity-65">
-                  Base USD: {formatUsd(submittedQuote.usdBreakdown.subtotalUsd)}
+                  Pending technical review &amp; approval
                 </p>
               </div>
 
               <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
                 <p className="font-mono text-[10px] uppercase tracking-wider opacity-60">
-                  Estimated Effort
+                  Expected Duration
                 </p>
                 <p className="mt-1 font-mono text-xl font-bold text-white tabular-nums">
-                  {submittedQuote.effortEstimate
-                    ? `${submittedQuote.effortEstimate.totalEstimatedHours} hrs`
-                    : 'Locked'}
-                </p>
-                <p className="mt-0.5 font-mono text-[11px] opacity-65">
                   {submittedQuote.effortEstimate
                     ? (() => {
                         const ceiledDays = Math.ceil(
                           submittedQuote.effortEstimate.estimatedWorkingDays - 1e-9
                         );
-                        return `${ceiledDays} ${ceiledDays === 1 ? 'day' : 'days'} · ${submittedQuote.effortEstimate.estimatedWeeks} ${
-                          submittedQuote.effortEstimate.estimatedWeeks === 1 ? 'week' : 'weeks'
-                        }`;
+                        return `${ceiledDays} ${ceiledDays === 1 ? 'day' : 'days'}`;
                       })()
                     : 'Pending review'}
                 </p>
-              </div>
-
-              <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-                <p className="font-mono text-[10px] uppercase tracking-wider opacity-60">
-                  Locked Hourly Rate
-                </p>
-                <p className="mt-1 font-mono text-xl font-bold terminal-accent-text tabular-nums">
-                  {submittedQuote.pricingSnapshot
-                    ? `${formatUsd(submittedQuote.pricingSnapshot.hourlyRateUsd)}/hr`
-                    : 'USD'}
-                </p>
                 <p className="mt-0.5 font-mono text-[11px] opacity-65">
-                  {submittedQuote.countryName} · {submittedQuote.currencyCode}
+                  {submittedQuote.effortEstimate
+                    ? `${submittedQuote.effortEstimate.totalEstimatedHours} hrs · ${submittedQuote.effortEstimate.estimatedWeeks} ${
+                        submittedQuote.effortEstimate.estimatedWeeks === 1 ? 'week' : 'weeks'
+                      }`
+                    : 'Scoped on review'}
                 </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-2.5 rounded-xl border border-white/10 bg-white/[0.03] p-4 font-mono text-xs">
-                <p className="text-[10px] font-semibold tracking-wider uppercase terminal-accent-text">
-                  Billing &amp; FX Snapshot
-                </p>
-                <div className="flex justify-between">
-                  <span className="opacity-70">Country:</span>
-                  <span className="font-semibold">{submittedQuote.countryName}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="opacity-70">Currency:</span>
-                  <span className="font-semibold">{submittedQuote.currencyCode}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="opacity-70">Exchange Rate:</span>
-                  <span>
-                    1 USD = {formatExchangeRate(conv.exchangeRate)} {submittedQuote.currencyCode}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="opacity-70">Rate Timestamp:</span>
-                  <span>{formatUtcTimestamp(conv.exchangeRateTimestamp)}</span>
-                </div>
+            <div className="space-y-2.5 rounded-xl border border-white/10 bg-white/[0.03] p-4 font-mono text-xs">
+              <p className="text-[10px] font-semibold tracking-wider uppercase terminal-accent-text">
+                Selected Scope
+              </p>
+              <div className="flex justify-between gap-2">
+                <span className="opacity-70">Project Type:</span>
+                <span className="text-right font-semibold">{submittedQuote.projectType.name}</span>
               </div>
-
-              <div className="space-y-2.5 rounded-xl border border-white/10 bg-white/[0.03] p-4 font-mono text-xs">
-                <p className="text-[10px] font-semibold tracking-wider uppercase terminal-accent-text">
-                  Selected Scope
-                </p>
-                <div className="flex justify-between gap-2">
-                  <span className="opacity-70">Project Type:</span>
-                  <span className="text-right font-semibold">{submittedQuote.projectType.name}</span>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <span className="opacity-70">Complexity:</span>
-                  <span>
-                    {submittedQuote.complexity.name} (+{submittedQuote.complexity.multiplierPercent}
-                    %)
-                  </span>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <span className="opacity-70">Scale:</span>
-                  <span>
-                    {submittedQuote.scale.name} (+{submittedQuote.scale.multiplierPercent}%)
-                  </span>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <span className="opacity-70">Add-ons:</span>
-                  <span>
-                    {submittedQuote.features.length} features · {submittedQuote.integrations.length}{' '}
-                    integrations · {submittedQuote.extraServices.length} extras
-                  </span>
-                </div>
+              <div className="flex justify-between gap-2">
+                <span className="opacity-70">Complexity:</span>
+                <span>
+                  {submittedQuote.complexity.name} (+{submittedQuote.complexity.multiplierPercent}%)
+                </span>
               </div>
+              <div className="flex justify-between gap-2">
+                <span className="opacity-70">Scale:</span>
+                <span>
+                  {submittedQuote.scale.name} (+{submittedQuote.scale.multiplierPercent}%)
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="opacity-70">Add-ons:</span>
+                <span>
+                  {submittedQuote.features.length} features · {submittedQuote.integrations.length}{' '}
+                  integrations · {submittedQuote.extraServices.length} extras
+                </span>
+              </div>
+              {submittedQuote.preferredContactMethod && (
+                <div className="flex justify-between gap-2">
+                  <span className="opacity-70">Preferred Contact:</span>
+                  <span className="font-semibold terminal-accent-text">
+                    {getContactMethodMeta(submittedQuote.preferredContactMethod).label}
+                  </span>
+                </div>
+              )}
+              {((submittedQuote.referenceLinks?.length ?? 0) > 0 ||
+                (submittedQuote.referenceImages?.length ?? 0) > 0 ||
+                submittedQuote.briefDocument) && (
+                <div className="flex justify-between gap-2">
+                  <span className="opacity-70">Attachments:</span>
+                  <span>
+                    {[
+                      (submittedQuote.referenceLinks?.length ?? 0) > 0
+                        ? `${submittedQuote.referenceLinks?.length} link(s)`
+                        : null,
+                      (submittedQuote.referenceImages?.length ?? 0) > 0
+                        ? `${submittedQuote.referenceImages?.length} image(s)`
+                        : null,
+                      submittedQuote.briefDocument ? '1 brief doc' : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </div>
+              )}
             </div>
 
             {conv.isStaleRate && conv.staleRateWarning && (
@@ -689,6 +870,596 @@ export const QuoteSection: React.FC = () => {
             </div>
           </div>
         </Card>
+      </div>
+    );
+  }
+
+  // Dedicated spacious Submission Step: Contact Preference, Phone with Country Flag, References & Brief Doc
+  if (showSubmitForm && calculation) {
+    const summaryDays = Math.ceil(calculation.effortEstimate.estimatedWorkingDays - 1e-9);
+    const formattedTotal = formatCurrencyAmount(
+      calculation.conversion.finalPrice,
+      calculation.currency.code,
+      calculation.currency.symbol,
+      calculation.currency.decimals
+    );
+    const totalAddons =
+      calculation.selections.features.length +
+      calculation.selections.integrations.length +
+      calculation.selections.extraServices.length;
+    const phoneRequired =
+      clientForm.preferredContactMethod === 'whatsapp' ||
+      clientForm.preferredContactMethod === 'phone_call';
+
+    return (
+      <div className="space-y-5">
+        {/* Top Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+          <div className="flex items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isSubmitting}
+              onClick={() => setShowSubmitForm(false)}
+              leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
+            >
+              Edit Scope
+            </Button>
+            <h2 className="text-xl font-bold sm:text-2xl">Submit Freelance Project</h2>
+          </div>
+          <span className="rounded-lg border border-white/10 bg-black/30 px-3 py-1 font-mono text-xs">
+            <strong className="terminal-accent-text">{formattedTotal}</strong>
+            <span className="mx-1.5 opacity-40">·</span>
+            <span className="opacity-80">
+              {summaryDays} {summaryDays === 1 ? 'day' : 'days'}
+            </span>
+          </span>
+        </div>
+
+        {/* Selected Scope Compact Bar */}
+        <Card variant="terminal" padding="md">
+          <div className="flex flex-wrap items-center justify-between gap-3 font-mono text-xs">
+            <div className="space-y-0.5">
+              <p className="text-[10px] uppercase tracking-wider opacity-60">Selected Scope</p>
+              <p className="font-sans text-sm font-bold">
+                {calculation.selections.projectType.name}
+                <span className="ml-2 font-mono text-xs font-normal opacity-70">
+                  ({calculation.selections.complexity.name} · {calculation.selections.scale.name}
+                  {totalAddons > 0 ? ` · +${totalAddons} add-ons` : ''})
+                </span>
+              </p>
+            </div>
+            <div className="flex items-center gap-4 text-right">
+              <div>
+                <p className="text-[10px] uppercase tracking-wider opacity-60">Expected Duration</p>
+                <p className="font-semibold">
+                  {summaryDays} {summaryDays === 1 ? 'day' : 'days'} ({calculation.effortEstimate.totalEstimatedHours}h)
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] uppercase tracking-wider opacity-60">
+                  Estimate ({calculation.currency.code})
+                </p>
+                <p className="text-sm font-bold terminal-accent-text tabular-nums">
+                  {formattedTotal}
+                </p>
+              </div>
+            </div>
+          </div>
+        </Card>
+
+        <ErrorMessage
+          message={submitError}
+          fieldErrors={fieldErrors}
+          onClose={() => setSubmitError(null)}
+        />
+
+        <form onSubmit={handleSubmitQuotation} className="space-y-5" noValidate>
+          {/* Card 1: Client Info & Preferred Contact Way */}
+          <Card variant="terminal" padding="md" className="space-y-5">
+            <div className="flex items-center gap-2.5 border-b border-white/10 pb-3">
+              <span className="quote-step-badge inline-flex h-6 w-6 items-center justify-center rounded-md font-mono text-[11px] font-bold">
+                01
+              </span>
+              <span className="font-mono text-xs font-semibold uppercase tracking-wider">
+                Contact Information &amp; Preferred Channel
+              </span>
+            </div>
+
+            {/* Preferred Contact Method Selector */}
+            <div className="space-y-2">
+              <label className="block text-xs font-medium tracking-wide text-slate-300">
+                Preferred Contact Method <span className="text-rose-400">*</span>
+              </label>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                {CONTACT_METHODS.map((method) => {
+                  const active = clientForm.preferredContactMethod === method.id;
+                  return (
+                    <button
+                      key={method.id}
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => {
+                        setClientForm((p) => ({ ...p, preferredContactMethod: method.id }));
+                        setFieldErrors((fe) => ({ ...fe, clientPhone: '' }));
+                      }}
+                      className={`quote-option-card flex items-start gap-2.5 rounded-xl p-3 text-left ${
+                        active ? 'quote-option-card-active' : ''
+                      }`}
+                    >
+                      <span
+                        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
+                          active
+                            ? 'border-[var(--terminal-accent)] bg-[var(--terminal-accent)] text-slate-950'
+                            : 'border-white/15 bg-black/30 terminal-accent-text'
+                        }`}
+                      >
+                        {CONTACT_METHOD_ICON[method.id]}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold leading-snug">{method.label}</p>
+                        <p className="mt-0.5 text-[11px] leading-snug opacity-65">
+                          {method.description}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Input
+                label="Your Name"
+                required
+                placeholder="Ahmed Hassan"
+                value={clientForm.clientName}
+                disabled={isSubmitting}
+                error={fieldErrors.clientName}
+                onChange={(e) => {
+                  setClientForm((p) => ({ ...p, clientName: e.target.value }));
+                  setFieldErrors((fe) => ({ ...fe, clientName: '' }));
+                }}
+              />
+
+              <Input
+                label="Email Address"
+                type="email"
+                required
+                placeholder="you@company.com"
+                value={clientForm.clientEmail}
+                disabled={isSubmitting}
+                error={fieldErrors.clientEmail}
+                onChange={(e) => {
+                  setClientForm((p) => ({ ...p, clientEmail: e.target.value }));
+                  setFieldErrors((fe) => ({ ...fe, clientEmail: '' }));
+                }}
+              />
+
+              <div className="sm:col-span-2">
+                <PhoneCountryInput
+                  label="Phone / WhatsApp Number"
+                  required={phoneRequired}
+                  countryIso={phoneCountryIso}
+                  localNumber={phoneLocalNumber}
+                  disabled={isSubmitting}
+                  error={fieldErrors.clientPhone}
+                  onCountryChange={(c) => {
+                    setPhoneCountryIso(c.iso);
+                    setPhoneCountryManual(true);
+                  }}
+                  onLocalNumberChange={(val) => {
+                    setPhoneLocalNumber(val);
+                    setFieldErrors((fe) => ({ ...fe, clientPhone: '' }));
+                  }}
+                />
+              </div>
+
+              <Input
+                label="Company / Brand"
+                placeholder="Optional"
+                value={clientForm.company}
+                disabled={isSubmitting}
+                onChange={(e) => setClientForm((p) => ({ ...p, company: e.target.value }))}
+              />
+
+              <Input
+                label="Preferred Timeline"
+                placeholder="e.g. 2–4 weeks, ASAP, Q3 2026"
+                value={clientForm.preferredTimeline}
+                disabled={isSubmitting}
+                onChange={(e) =>
+                  setClientForm((p) => ({ ...p, preferredTimeline: e.target.value }))
+                }
+              />
+            </div>
+          </Card>
+
+          {/* Card 2: Related Projects, Similar Websites, Designs & Images */}
+          <Card variant="terminal" padding="md" className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="quote-step-badge inline-flex h-6 w-6 items-center justify-center rounded-md font-mono text-[11px] font-bold">
+                  02
+                </span>
+                <span className="font-mono text-xs font-semibold uppercase tracking-wider">
+                  Related Projects, References &amp; Designs
+                </span>
+              </div>
+              <span className="font-mono text-[10px] opacity-60">Optional</span>
+            </div>
+
+            {/* Reference Links (Similar Projects, Figma, Dribbble, Behance, Inspiration) */}
+            <div className="space-y-3">
+              <div>
+                <p className="flex items-center gap-1.5 text-xs font-medium text-slate-300">
+                  <Link2 className="h-3.5 w-3.5 terminal-accent-text" />
+                  Reference URLs (similar projects, Figma / Dribbble / Behance designs, inspiration)
+                </p>
+                <p className="mt-0.5 text-[11px] opacity-60">
+                  Add up to 10 links so I can understand your visual style and functional benchmarks.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                <div className="sm:col-span-4">
+                  <input
+                    type="text"
+                    placeholder="Label (e.g. Figma UI, Similar Site)"
+                    value={draftLinkLabel}
+                    disabled={isSubmitting}
+                    onChange={(e) => {
+                      setDraftLinkLabel(e.target.value);
+                      if (linkError) setLinkError(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddReferenceLink();
+                      }
+                    }}
+                    className="w-full rounded-lg border border-slate-700/80 bg-slate-950/75 px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:border-sky-400 focus:outline-none"
+                  />
+                </div>
+                <div className="sm:col-span-6">
+                  <input
+                    type="url"
+                    placeholder="https://figma.com/... or https://example.com"
+                    value={draftLinkUrl}
+                    disabled={isSubmitting}
+                    onChange={(e) => {
+                      setDraftLinkUrl(e.target.value);
+                      if (linkError) setLinkError(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddReferenceLink();
+                      }
+                    }}
+                    className="w-full rounded-lg border border-slate-700/80 bg-slate-950/75 px-3 py-2 font-mono text-xs text-slate-100 placeholder-slate-500 focus:border-sky-400 focus:outline-none"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="h-full w-full"
+                    disabled={isSubmitting || referenceLinks.length >= 10}
+                    onClick={handleAddReferenceLink}
+                    leftIcon={<Plus className="h-3.5 w-3.5" />}
+                  >
+                    Add
+                  </Button>
+                </div>
+              </div>
+
+              {linkError && (
+                <p className="text-xs font-medium text-rose-400" role="alert">
+                  {linkError}
+                </p>
+              )}
+
+              {referenceLinks.length > 0 && (
+                <ul className="space-y-1.5">
+                  {referenceLinks.map((item, idx) => (
+                    <li
+                      key={`${item.url}-${idx}`}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <span className="font-semibold">{item.label}</span>
+                        <a
+                          href={item.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="ml-2 inline-flex max-w-full items-center gap-1 truncate font-mono text-[11px] terminal-accent-text hover:underline"
+                        >
+                          <span className="truncate">{item.url}</span>
+                          <ExternalLink className="h-3 w-3 shrink-0" />
+                        </a>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={() =>
+                          setReferenceLinks((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        aria-label={`Remove ${item.label}`}
+                        className="rounded-md p-1 opacity-65 transition hover:bg-rose-500/20 hover:text-rose-300 hover:opacity-100"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {/* Reference Images Upload */}
+            <div className="space-y-3 border-t border-white/10 pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-slate-300">
+                    <ImageIcon className="h-3.5 w-3.5 terminal-accent-text" />
+                    Reference Images, Screenshots &amp; Design Mockups
+                  </p>
+                  <p className="mt-0.5 text-[11px] opacity-60">
+                    PNG, JPG, WebP, or GIF · up to 5 MB each ({referenceImages.length}/6 uploaded)
+                  </p>
+                </div>
+
+                <div>
+                  <input
+                    ref={refImageInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    multiple
+                    disabled={isSubmitting || uploadingImage || referenceImages.length >= 6}
+                    onChange={(e) => void handleUploadReferenceImages(e)}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={isSubmitting || uploadingImage || referenceImages.length >= 6}
+                    onClick={() => refImageInputRef.current?.click()}
+                    className="relative inline-flex items-center gap-1.5 overflow-hidden rounded-lg border border-white/15 bg-white/[0.06] px-3 py-1.5 font-mono text-xs font-medium transition hover:border-white/30 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {uploadingImage && (
+                      <span
+                        className="pointer-events-none absolute inset-y-0 left-0 terminal-accent-bg opacity-25 transition-[width] duration-150"
+                        style={{ width: `${Math.max(6, imageUploadProgress)}%` }}
+                      />
+                    )}
+                    <UploadCloud className="relative z-10 h-3.5 w-3.5 terminal-accent-text" />
+                    <span className="relative z-10">
+                      {uploadingImage ? `Uploading ${imageUploadProgress}%` : 'Upload Images'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {imageUploadError && (
+                <p className="text-xs font-medium text-rose-400" role="alert">
+                  {imageUploadError}
+                </p>
+              )}
+
+              {referenceImages.length > 0 && (
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                  {referenceImages.map((img, idx) => (
+                    <div
+                      key={`${img.url}-${idx}`}
+                      className="group relative overflow-hidden rounded-xl border border-white/10 bg-black/35"
+                    >
+                      <a href={img.url} target="_blank" rel="noopener noreferrer" className="block">
+                        <div className="aspect-video w-full overflow-hidden bg-slate-950">
+                          <img
+                            src={img.url}
+                            alt={img.fileName || `Reference ${idx + 1}`}
+                            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                          />
+                        </div>
+                      </a>
+                      <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 font-mono text-[10px]">
+                        <span className="truncate opacity-80" title={img.fileName}>
+                          {img.fileName || `image-${idx + 1}`}
+                        </span>
+                        {img.bytes ? (
+                          <span className="shrink-0 opacity-55">{formatFileSize(img.bytes)}</span>
+                        ) : null}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={() =>
+                          setReferenceImages((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        title="Remove image"
+                        aria-label={`Remove ${img.fileName}`}
+                        className="absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-md bg-black/75 text-slate-200 transition hover:bg-rose-500 hover:text-white"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </Card>
+
+          {/* Card 3: Project Brief (Write Text and/or Upload PDF / Word Document) */}
+          <Card variant="terminal" padding="md" className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="quote-step-badge inline-flex h-6 w-6 items-center justify-center rounded-md font-mono text-[11px] font-bold">
+                  03
+                </span>
+                <span className="font-mono text-xs font-semibold uppercase tracking-wider">
+                  Project Brief &amp; Documentation
+                </span>
+              </div>
+              <span className="font-mono text-[10px] opacity-60">Write brief or attach PDF / Word</span>
+            </div>
+
+            <Textarea
+              label="Write Your Project Brief & Goals"
+              rows={4}
+              placeholder="Describe your product idea, user roles, key workflows, target audience, or any special requirements..."
+              value={clientForm.projectNotes}
+              disabled={isSubmitting}
+              onChange={(e) => setClientForm((p) => ({ ...p, projectNotes: e.target.value }))}
+            />
+
+            {/* Upload Brief PDF / DOC / DOCX */}
+            <div className="space-y-2.5 rounded-xl border border-white/10 bg-white/[0.025] p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div>
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-slate-200">
+                    <FileText className="h-3.5 w-3.5 terminal-accent-text" />
+                    Attach Brief Document (PDF / Word)
+                  </p>
+                  <p className="mt-0.5 text-[11px] opacity-60">
+                    Accepted: .pdf, .doc, .docx · max 10 MB
+                  </p>
+                </div>
+
+                <div>
+                  <input
+                    ref={briefDocInputRef}
+                    type="file"
+                    accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    disabled={isSubmitting || uploadingBrief}
+                    onChange={(e) => void handleUploadBriefDoc(e)}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={isSubmitting || uploadingBrief}
+                    onClick={() => briefDocInputRef.current?.click()}
+                    className="relative inline-flex items-center gap-1.5 overflow-hidden rounded-lg border border-white/15 bg-white/[0.06] px-3 py-1.5 font-mono text-xs font-medium transition hover:border-white/30 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {uploadingBrief && (
+                      <span
+                        className="pointer-events-none absolute inset-y-0 left-0 terminal-accent-bg opacity-25 transition-[width] duration-150"
+                        style={{ width: `${Math.max(6, briefUploadProgress)}%` }}
+                      />
+                    )}
+                    <UploadCloud className="relative z-10 h-3.5 w-3.5 terminal-accent-text" />
+                    <span className="relative z-10">
+                      {uploadingBrief
+                        ? `Uploading ${briefUploadProgress}%`
+                        : briefDocument
+                          ? 'Replace Document'
+                          : 'Upload PDF / DOCX'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {briefUploadError && (
+                <p className="text-xs font-medium text-rose-400" role="alert">
+                  {briefUploadError}
+                </p>
+              )}
+
+              {briefDocument && (
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-white/15 bg-black/35 px-3 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/[0.05] font-mono text-[10px] font-bold uppercase terminal-accent-text">
+                      {briefDocument.fileName.toLowerCase().endsWith('.pdf')
+                        ? 'PDF'
+                        : briefDocument.fileName.toLowerCase().endsWith('.doc')
+                          ? 'DOC'
+                          : 'DOCX'}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold">{briefDocument.fileName}</p>
+                      <p className="font-mono text-[10px] opacity-65">
+                        {formatFileSize(briefDocument.bytes)} · Ready to submit
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <a
+                      href={briefDocument.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/[0.05] px-2 py-1 font-mono text-[10px] terminal-accent-text transition hover:bg-white/10"
+                    >
+                      <span>Open</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => setBriefDocument(null)}
+                      aria-label="Remove brief document"
+                      className="rounded-md p-1.5 opacity-65 transition hover:bg-rose-500/20 hover:text-rose-300 hover:opacity-100"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Acknowledgement & Final Submit */}
+            <div className="space-y-3 border-t border-white/10 pt-4">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-white/10 bg-white/[0.03] p-3 text-xs">
+                <input
+                  type="checkbox"
+                  checked={clientForm.disclaimerAcknowledged}
+                  disabled={isSubmitting}
+                  onChange={(e) => {
+                    setClientForm((p) => ({
+                      ...p,
+                      disclaimerAcknowledged: e.target.checked,
+                    }));
+                    setFieldErrors((fe) => ({ ...fe, disclaimerAcknowledged: '' }));
+                  }}
+                  className="mt-0.5 h-4 w-4 rounded border-white/30 bg-black/40"
+                />
+                <span className="leading-snug opacity-85">
+                  I understand this is a preliminary estimate and the final quotation requires
+                  admin review and approval.
+                </span>
+              </label>
+              {fieldErrors.disclaimerAcknowledged && (
+                <p className="text-xs font-medium text-rose-400">
+                  {fieldErrors.disclaimerAcknowledged}
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  disabled={isSubmitting}
+                  onClick={() => setShowSubmitForm(false)}
+                  leftIcon={<ArrowLeft className="h-4 w-4" />}
+                >
+                  Back to Scope
+                </Button>
+
+                <Button
+                  type="submit"
+                  variant="accent"
+                  size="md"
+                  disabled={uploadingImage || uploadingBrief}
+                  isLoading={isSubmitting}
+                  loadingText="Submitting Project..."
+                  leftIcon={<Send className="h-4 w-4" />}
+                >
+                  Submit Freelance Project
+                </Button>
+              </div>
+            </div>
+          </Card>
+        </form>
       </div>
     );
   }
@@ -1185,7 +1956,7 @@ export const QuoteSection: React.FC = () => {
             <div className="p-5 space-y-4">
               <div className="flex items-center justify-between border-b border-white/10 pb-3">
                 <span className="flex items-center gap-2 font-mono text-xs font-semibold terminal-accent-text">
-                  <Calculator className="h-4 w-4" />$ ./quote --summary
+                  <Calculator className="h-4 w-4" />$ ./freelance --summary
                 </span>
                 {calculating && (
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-black/30 px-2.5 py-0.5 font-mono text-[10px] opacity-85">
@@ -1450,151 +2221,19 @@ export const QuoteSection: React.FC = () => {
                     <p>{calculation.disclaimerText}</p>
                   </div>
 
-                  {/* Request Formal Quotation Trigger / Form */}
-                  {!showSubmitForm ? (
-                    <Button
-                      type="button"
-                      variant="accent"
-                      size="md"
-                      className="w-full"
-                      disabled={calculating}
-                      onClick={() => setShowSubmitForm(true)}
-                      leftIcon={<Send className="h-4 w-4" />}
-                    >
-                      Request Official Quotation
-                    </Button>
-                  ) : (
-                    <form
-                      onSubmit={handleSubmitQuotation}
-                      className="space-y-3.5 border-t border-white/10 pt-4"
-                      noValidate
-                    >
-                      <div className="flex items-center justify-between">
-                        <p className="font-mono text-xs font-semibold terminal-accent-text">
-                          Submit Quotation Request
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => setShowSubmitForm(false)}
-                          className="font-mono text-[11px] opacity-60 hover:opacity-100"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-
-                      <ErrorMessage
-                        message={submitError}
-                        fieldErrors={fieldErrors}
-                        onClose={() => setSubmitError(null)}
-                      />
-
-                      <Input
-                        label="Your Name"
-                        required
-                        placeholder="Ahmed Hassan"
-                        value={clientForm.clientName}
-                        disabled={isSubmitting}
-                        error={fieldErrors.clientName}
-                        onChange={(e) => {
-                          setClientForm((p) => ({ ...p, clientName: e.target.value }));
-                          setFieldErrors((fe) => ({ ...fe, clientName: '' }));
-                        }}
-                      />
-
-                      <Input
-                        label="Email Address"
-                        type="email"
-                        required
-                        placeholder="you@company.com"
-                        value={clientForm.clientEmail}
-                        disabled={isSubmitting}
-                        error={fieldErrors.clientEmail}
-                        onChange={(e) => {
-                          setClientForm((p) => ({ ...p, clientEmail: e.target.value }));
-                          setFieldErrors((fe) => ({ ...fe, clientEmail: '' }));
-                        }}
-                      />
-
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <Input
-                          label="Phone / WhatsApp"
-                          placeholder="+20 10... / +971 50..."
-                          value={clientForm.clientPhone}
-                          disabled={isSubmitting}
-                          onChange={(e) =>
-                            setClientForm((p) => ({ ...p, clientPhone: e.target.value }))
-                          }
-                        />
-                        <Input
-                          label="Company / Brand"
-                          placeholder="Optional"
-                          value={clientForm.company}
-                          disabled={isSubmitting}
-                          onChange={(e) =>
-                            setClientForm((p) => ({ ...p, company: e.target.value }))
-                          }
-                        />
-                      </div>
-
-                      <Input
-                        label="Preferred Timeline"
-                        placeholder="e.g. 2–4 weeks, ASAP, Q3 2026"
-                        value={clientForm.preferredTimeline}
-                        disabled={isSubmitting}
-                        onChange={(e) =>
-                          setClientForm((p) => ({ ...p, preferredTimeline: e.target.value }))
-                        }
-                      />
-
-                      <Textarea
-                        label="Project Details & Goals"
-                        rows={3}
-                        placeholder="Share links, key workflows, or specific requirements..."
-                        value={clientForm.projectNotes}
-                        disabled={isSubmitting}
-                        onChange={(e) =>
-                          setClientForm((p) => ({ ...p, projectNotes: e.target.value }))
-                        }
-                      />
-
-                      <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-white/10 bg-white/[0.03] p-2.5 text-xs">
-                        <input
-                          type="checkbox"
-                          checked={clientForm.disclaimerAcknowledged}
-                          disabled={isSubmitting}
-                          onChange={(e) => {
-                            setClientForm((p) => ({
-                              ...p,
-                              disclaimerAcknowledged: e.target.checked,
-                            }));
-                            setFieldErrors((fe) => ({ ...fe, disclaimerAcknowledged: '' }));
-                          }}
-                          className="mt-0.5 h-4 w-4 rounded border-white/30 bg-black/40"
-                        />
-                        <span className="leading-snug opacity-85">
-                          I understand this is a preliminary estimate and the final quotation
-                          requires admin review and approval.
-                        </span>
-                      </label>
-                      {fieldErrors.disclaimerAcknowledged && (
-                        <p className="text-xs font-medium text-rose-400">
-                          {fieldErrors.disclaimerAcknowledged}
-                        </p>
-                      )}
-
-                      <Button
-                        type="submit"
-                        variant="accent"
-                        size="md"
-                        className="w-full"
-                        isLoading={isSubmitting}
-                        loadingText="Submitting & Locking Rate..."
-                        leftIcon={<Send className="h-4 w-4" />}
-                      >
-                        Submit Quotation for Approval
-                      </Button>
-                    </form>
-                  )}
+                  {/* Continue to Contact Preferences, References & Brief Submission */}
+                  <Button
+                    type="button"
+                    variant="accent"
+                    size="md"
+                    className="w-full"
+                    disabled={calculating}
+                    onClick={() => setShowSubmitForm(true)}
+                    leftIcon={<Send className="h-4 w-4" />}
+                    rightIcon={<ArrowRight className="h-4 w-4" />}
+                  >
+                    Continue to Contact &amp; Project Brief
+                  </Button>
                 </>
               )}
             </div>

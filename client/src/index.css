@@ -867,6 +867,25 @@ body,
   border: 1px solid color-mix(in srgb, var(--admin-primary) 28%, var(--admin-border)) !important;
 }
 
+/* Clean flat KPI Stat Cards on Client Freelance page (no bg gradient at rest or on hover) */
+.admin-shell .admin-kpi-stat-card {
+  background: var(--admin-card) !important;
+  border: 1px solid var(--admin-border) !important;
+  box-shadow: none !important;
+  transition: border-color 180ms ease, transform 180ms ease;
+}
+
+.admin-shell .group:hover .admin-kpi-stat-card {
+  background: var(--admin-card) !important;
+  border-color: color-mix(in srgb, var(--admin-primary) 45%, var(--admin-border)) !important;
+  transform: translateY(-1px);
+}
+
+.admin-shell .admin-kpi-stat-card-active {
+  background: var(--admin-card) !important;
+  border-color: var(--admin-primary) !important;
+}
+
 .admin-shell input[type="range"] {
   accent-color: var(--admin-primary);
 }

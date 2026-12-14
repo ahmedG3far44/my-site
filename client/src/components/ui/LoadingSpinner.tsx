@@ -4,7 +4,7 @@ interface LoadingSpinnerProps {
   size?: 'xs' | 'sm' | 'md' | 'lg';
   label?: string;
   fullScreen?: boolean;
-  variant?: 'default' | 'admin';
+  variant?: 'default' | 'admin' | 'terminal';
   className?: string;
 }
 
@@ -32,6 +32,43 @@ export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
   );
 
   if (fullScreen) {
+    if (variant === 'terminal') {
+      return (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-md"
+          style={{
+            backgroundColor: 'rgba(var(--terminal-bg-rgb), 0.78)',
+            color: 'var(--terminal-text)',
+          }}
+          role="status"
+          aria-live="polite"
+        >
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(circle at center, color-mix(in srgb, var(--terminal-accent) 16%, transparent), transparent 60%)',
+            }}
+          />
+          <div className="terminal-surface relative z-10 flex flex-col items-center gap-3.5 px-8 py-6">
+            <span
+              className="h-9 w-9 animate-spin rounded-full border-[3px] border-t-transparent"
+              style={{
+                borderColor: 'var(--terminal-accent)',
+                borderTopColor: 'transparent',
+              }}
+            />
+            <p
+              className="font-mono text-xs tracking-wider opacity-90"
+              style={{ color: 'var(--terminal-text)' }}
+            >
+              {label || 'Booting Portfolio OS...'}
+            </p>
+          </div>
+        </div>
+      );
+    }
+
     if (variant === 'admin') {
       return (
         <div

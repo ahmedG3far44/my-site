@@ -6,7 +6,7 @@ import {
   Cpu,
   GraduationCap,
   MessageSquareQuote,
-  Calculator,
+  Handshake,
   FileSpreadsheet,
   Mail,
   Palette,
@@ -107,7 +107,7 @@ export const AdminOverview: React.FC = () => {
       command: './testimonials',
       icon: MessageSquareQuote,
     },
-    { key: 'quote' as const, name: 'Quote Estimator', command: './quote', icon: Calculator },
+    { key: 'quote' as const, name: 'Freelance', command: './freelance', icon: Handshake },
     { key: 'contact' as const, name: 'Contact', command: './contact', icon: Mail },
   ];
 
@@ -165,13 +165,13 @@ export const AdminOverview: React.FC = () => {
       icon: MessageSquareQuote,
     },
     {
-      label: 'Quotations',
+      label: 'Client Freelance',
       value: pendingQuotes,
-      subtitle: `${totalQuotes} total ${totalQuotes === 1 ? 'quote' : 'quotes'} · regional USD engine`,
+      subtitle: `${totalQuotes} total ${totalQuotes === 1 ? 'request' : 'requests'} · freelance portal`,
       badgeText: pendingQuotes > 0 ? `${pendingQuotes} Pending` : 'All reviewed',
       badgeTone: pendingQuotes > 0 ? 'danger' : 'success',
       to: '/admin/quotations',
-      actionLabel: 'Review quotations',
+      actionLabel: 'Review freelance',
       icon: FileSpreadsheet,
     },
     {

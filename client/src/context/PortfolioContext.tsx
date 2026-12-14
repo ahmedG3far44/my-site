@@ -116,15 +116,20 @@ function normalizeConfig(raw?: Partial<SiteConfig>): SiteConfig {
 
 function buildInitialPortfolioData(): PortfolioBundle {
   const cached = loadLocalTerminalPrefs();
+  const initialConfig = normalizeConfig({
+    ...DEFAULT_PORTFOLIO_DATA.config,
+    theme: cached.theme || DEFAULT_PORTFOLIO_DATA.config.theme,
+    dock: cached.dock || DEFAULT_DOCK_CONFIG,
+    topBar: cached.topBar || DEFAULT_TOPBAR_CONFIG,
+    activeWallpaperId: cached.activeWallpaperId || DEFAULT_PORTFOLIO_DATA.config.activeWallpaperId,
+  });
+  // Apply cached terminal CSS vars synchronously before first paint so "Booting Portfolio OS..." matches immediately
+  if (typeof document !== 'undefined') {
+    applyThemeCssVariables(initialConfig.theme);
+  }
   return {
     ...DEFAULT_PORTFOLIO_DATA,
-    config: normalizeConfig({
-      ...DEFAULT_PORTFOLIO_DATA.config,
-      theme: cached.theme || DEFAULT_PORTFOLIO_DATA.config.theme,
-      dock: cached.dock || DEFAULT_DOCK_CONFIG,
-      topBar: cached.topBar || DEFAULT_TOPBAR_CONFIG,
-      activeWallpaperId: cached.activeWallpaperId || DEFAULT_PORTFOLIO_DATA.config.activeWallpaperId,
-    }),
+    config: initialConfig,
   };
 }
 

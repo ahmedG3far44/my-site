@@ -10,7 +10,7 @@ import {
   Cpu,
   GraduationCap,
   MessageSquareQuote,
-  Calculator,
+  Handshake,
   Mail,
   ShieldCheck,
   LayoutGrid,
@@ -34,7 +34,7 @@ const MINI_ICONS: Record<SectionId, React.ReactNode> = {
   skills: <Cpu className="h-3.5 w-3.5" />,
   education: <GraduationCap className="h-3.5 w-3.5" />,
   testimonials: <MessageSquareQuote className="h-3.5 w-3.5" />,
-  quote: <Calculator className="h-3.5 w-3.5" />,
+  quote: <Handshake className="h-3.5 w-3.5" />,
   contact: <Mail className="h-3.5 w-3.5" />,
 };
 

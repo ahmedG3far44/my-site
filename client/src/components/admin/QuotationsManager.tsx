@@ -4,27 +4,37 @@ import {
   BadgePercent,
   Building2,
   Calendar,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
+  Copy,
   DollarSign,
+  ExternalLink,
   Eye,
   FileSpreadsheet,
+  FileText,
   Globe,
+  Image as ImageIcon,
   Layers,
+  Link2,
   Mail,
+  MessageCircle,
   MessageSquare,
   Phone,
+  PhoneCall,
   Plug,
   RefreshCw,
   Search,
   Sparkles,
   Trash2,
+  Video,
   XCircle,
 } from 'lucide-react';
-import { DeliveryStage, QuotationItem, QuotationStatus } from '../../types';
+import { DeliveryStage, PreferredContactMethod, QuotationItem, QuotationStatus } from '../../types';
 import { api } from '../../services/api';
+import { formatFileSize, getContactMethodMeta } from '../../data/contactMethods';
 import {
   formatCurrencyAmount,
   formatExchangeRate,
@@ -94,6 +104,13 @@ const STATUS_META: Record<
   },
 };
 
+const CONTACT_METHOD_ICON: Record<PreferredContactMethod, React.ReactNode> = {
+  whatsapp: <MessageCircle className="h-3 w-3" />,
+  email: <Mail className="h-3 w-3" />,
+  online_meeting: <Video className="h-3 w-3" />,
+  phone_call: <PhoneCall className="h-3 w-3" />,
+};
+
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return 'CL';
@@ -124,8 +141,21 @@ export const QuotationsManager: React.FC = () => {
 
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  const handleCopyContact = async (key: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      window.setTimeout(() => {
+        setCopiedKey((curr) => (curr === key ? null : curr));
+      }, 1800);
+    } catch {
+      // Ignore clipboard errors
+    }
+  };
 
   const fetchQuotations = async () => {
     setLoading(true);
@@ -288,29 +318,32 @@ export const QuotationsManager: React.FC = () => {
   const kpiCards = [
     {
       key: 'all' as const,
-      label: 'Total Quotes',
+      label: 'Total',
       value: counts.total,
       subtitle: 'All client submissions',
       icon: FileSpreadsheet,
-      stripe: 'linear-gradient(90deg, var(--admin-primary) 0%, transparent 100%)',
+      iconBadgeClass: 'admin-overview-icon',
+      dotClass: 'bg-sky-400',
       valueClass: 'text-white',
     },
     {
       key: 'pending' as const,
-      label: 'Pending Approval',
+      label: 'Pending',
       value: counts.pending,
-      subtitle: 'Awaiting your review',
+      subtitle: 'Awaiting review',
       icon: Clock,
-      stripe: 'linear-gradient(90deg, #f59e0b 0%, rgba(245, 158, 11, 0.25) 100%)',
+      iconBadgeClass: 'admin-quote-badge-amber',
+      dotClass: 'bg-amber-400',
       valueClass: 'text-amber-400',
     },
     {
       key: 'approved' as const,
       label: 'Approved',
       value: counts.approved,
-      subtitle: 'Confirmed & locked',
+      subtitle: 'Confirmed & active',
       icon: CheckCircle2,
-      stripe: 'linear-gradient(90deg, #10b981 0%, rgba(16, 185, 129, 0.25) 100%)',
+      iconBadgeClass: 'admin-overview-badge-success',
+      dotClass: 'bg-emerald-400',
       valueClass: 'text-emerald-400',
     },
     {
@@ -319,7 +352,8 @@ export const QuotationsManager: React.FC = () => {
       value: counts.rejected,
       subtitle: 'Declined or closed',
       icon: XCircle,
-      stripe: 'linear-gradient(90deg, #ef4444 0%, rgba(239, 68, 68, 0.25) 100%)',
+      iconBadgeClass: 'admin-overview-badge-danger',
+      dotClass: 'bg-rose-400',
       valueClass: 'text-rose-400',
     },
   ];
@@ -329,10 +363,10 @@ export const QuotationsManager: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">Client Quotations</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-white">Client Freelance</h1>
           <p className="mt-0.5 text-sm text-slate-400">
-            Review backend-verified project estimates, inspect locked hourly rate &amp; FX
-            snapshots, and approve or decline requests.
+            Review freelance project submissions, inspect locked hourly rate &amp; FX snapshots,
+            track delivery progress, and approve or decline requests.
           </p>
         </div>
 
@@ -348,9 +382,9 @@ export const QuotationsManager: React.FC = () => {
         </Button>
       </div>
 
-      {/* Interactive KPI Strip */}
+      {/* Interactive KPI Strip (flat solid surface, no hover bg gradient) */}
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        {kpiCards.map(({ key, label, value, subtitle, icon: Icon, stripe, valueClass }) => {
+        {kpiCards.map(({ key, label, value, subtitle, icon: Icon, iconBadgeClass, dotClass, valueClass }) => {
           const isSelected = filterStatus === key;
           return (
             <button
@@ -362,24 +396,35 @@ export const QuotationsManager: React.FC = () => {
               <Card
                 variant="admin"
                 padding="none"
-                className={`admin-overview-card relative overflow-hidden transition-all ${
-                  isSelected ? 'ring-1 ring-sky-400/50 border-sky-400/50' : ''
+                className={`admin-kpi-stat-card h-full rounded-2xl p-4 sm:p-5 ${
+                  isSelected ? 'admin-kpi-stat-card-active' : ''
                 }`}
               >
-                <div className="h-1 w-full" style={{ background: stripe }} />
-                <div className="p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                      {label}
-                    </span>
-                    <span className="admin-overview-icon flex h-8 w-8 items-center justify-center rounded-lg">
-                      <Icon className="h-4 w-4" />
-                    </span>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <span className={`h-2 w-2 rounded-full ${dotClass}`} />
+                      <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        {label}
+                      </span>
+                    </div>
+                    <p className={`font-mono text-3xl font-bold leading-none tabular-nums ${valueClass}`}>
+                      {value}
+                    </p>
                   </div>
-                  <p className={`mt-2.5 font-mono text-2xl font-bold tabular-nums ${valueClass}`}>
-                    {value}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-slate-400">{subtitle}</p>
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${iconBadgeClass}`}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </span>
+                </div>
+                <div className="mt-3.5 flex items-center justify-between border-t border-slate-800/80 pt-2.5">
+                  <span className="text-[11px] text-slate-400">{subtitle}</span>
+                  {isSelected && (
+                    <span className="font-mono text-[10px] font-semibold text-sky-400">
+                      Active
+                    </span>
+                  )}
                 </div>
               </Card>
             </button>
@@ -431,17 +476,17 @@ export const QuotationsManager: React.FC = () => {
 
       {loading ? (
         <div className="flex min-h-[240px] items-center justify-center">
-          <LoadingSpinner label="Loading submitted quotations..." />
+          <LoadingSpinner label="Loading client freelance requests..." />
         </div>
       ) : filteredQuotations.length === 0 ? (
         <Card variant="admin" padding="lg" className="py-14 text-center space-y-2.5">
           <span className="admin-overview-icon mx-auto flex h-12 w-12 items-center justify-center rounded-2xl">
             <FileSpreadsheet className="h-6 w-6" />
           </span>
-          <p className="text-sm font-semibold text-slate-200">No quotations found</p>
+          <p className="text-sm font-semibold text-slate-200">No freelance requests found</p>
           <p className="mx-auto max-w-md text-xs text-slate-400">
-            Submitted client estimates from the `./quote` terminal estimator will appear here with
-            their locked hourly rate and exchange-rate snapshots.
+            Submitted client freelance projects from the `./freelance` terminal section will appear
+            here with their locked hourly rate and exchange-rate snapshots.
           </p>
         </Card>
       ) : (
@@ -493,6 +538,12 @@ export const QuotationsManager: React.FC = () => {
                             <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`} />
                             {statusMeta.label}
                           </span>
+                          {quote.preferredContactMethod && (
+                            <span className="admin-overview-badge-primary inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold">
+                              {CONTACT_METHOD_ICON[quote.preferredContactMethod]}
+                              {getContactMethodMeta(quote.preferredContactMethod).label}
+                            </span>
+                          )}
                           {conv.regionalDiscountApplied && (
                             <span className="admin-overview-badge-success inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold">
                               <BadgePercent className="h-3 w-3" />
@@ -518,19 +569,57 @@ export const QuotationsManager: React.FC = () => {
                           )}
                         </div>
 
-                        {/* Contact Metadata Pills */}
+                        {/* Contact Metadata Pills with Copy Buttons */}
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-400">
-                          <a
-                            href={`mailto:${quote.clientEmail}`}
-                            className="inline-flex items-center gap-1.5 font-mono text-sky-400 hover:underline"
-                          >
-                            <Mail className="h-3.5 w-3.5" />
-                            {quote.clientEmail}
-                          </a>
+                          <span className="inline-flex items-center gap-1.5">
+                            <a
+                              href={`mailto:${quote.clientEmail}`}
+                              className="inline-flex items-center gap-1.5 font-mono text-sky-400 hover:underline"
+                            >
+                              <Mail className="h-3.5 w-3.5" />
+                              {quote.clientEmail}
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleCopyContact(`${quote._id}:email`, quote.clientEmail)
+                              }
+                              title={
+                                copiedKey === `${quote._id}:email` ? 'Email copied!' : 'Copy email'
+                              }
+                              aria-label="Copy client email"
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-slate-700/70 bg-slate-950/50 text-slate-400 transition hover:border-sky-400 hover:text-sky-300"
+                            >
+                              {copiedKey === `${quote._id}:email` ? (
+                                <Check className="h-3 w-3 text-emerald-400" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                            </button>
+                          </span>
                           {quote.clientPhone && (
                             <span className="inline-flex items-center gap-1.5 font-mono text-slate-300">
                               <Phone className="h-3.5 w-3.5 text-slate-400" />
-                              {quote.clientPhone}
+                              <span>{quote.clientPhone}</span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleCopyContact(`${quote._id}:phone`, quote.clientPhone)
+                                }
+                                title={
+                                  copiedKey === `${quote._id}:phone`
+                                    ? 'Phone copied!'
+                                    : 'Copy phone number'
+                                }
+                                aria-label="Copy client phone number"
+                                className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-slate-700/70 bg-slate-950/50 text-slate-400 transition hover:border-sky-400 hover:text-sky-300"
+                              >
+                                {copiedKey === `${quote._id}:phone` ? (
+                                  <Check className="h-3 w-3 text-emerald-400" />
+                                ) : (
+                                  <Copy className="h-3 w-3" />
+                                )}
+                              </button>
                             </span>
                           )}
                           <span className="inline-flex items-center gap-1.5 font-mono">
@@ -541,28 +630,25 @@ export const QuotationsManager: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* Right: Price Highlight Panel & Inspect Toggle */}
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center xl:shrink-0">
-                      <div className="admin-quote-price-panel rounded-xl px-4 py-2.5 text-left sm:min-w-[205px] sm:text-right">
-                        <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                          Locked Estimate ({quote.currencyCode})
-                        </p>
-                        <p className="mt-0.5 font-mono text-xl font-bold text-white tabular-nums">
+                    {/* Right: Plain Flex-Row Converted & Base Prices + Inspect Toggle */}
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4 xl:shrink-0">
+                      <div className="flex flex-row flex-wrap items-baseline gap-2 font-mono">
+                        <span className="text-lg font-bold text-white tabular-nums">
                           {formattedFinal}
-                        </p>
-                        <p className="font-mono text-[11px] text-slate-400">
-                          Base: {formatUsd(quote.usdBreakdown.subtotalUsd)}
-                        </p>
+                        </span>
+                        <span className="text-xs text-slate-400 tabular-nums">
+                          {formatUsd(quote.usdBreakdown.subtotalUsd)}
+                        </span>
                         {typeof quote.approvedFinalPrice === 'number' && (
-                          <p className="mt-0.5 font-mono text-[11px] font-semibold text-emerald-400">
-                            Approved:{' '}
+                          <span className="text-xs font-semibold text-emerald-400 tabular-nums">
+                            · Approved:{' '}
                             {formatCurrencyAmount(
                               quote.approvedFinalPrice,
                               quote.currencyCode,
                               quote.currencySymbol,
                               conv.roundingRule.decimals
                             )}
-                          </p>
+                          </span>
                         )}
                       </div>
 
@@ -873,8 +959,27 @@ export const QuotationsManager: React.FC = () => {
                               </p>
                             )}
 
-                          {(quote.preferredTimeline || quote.projectNotes) && (
-                            <div className="space-y-2 border-t border-slate-800 pt-3">
+                          {(quote.preferredTimeline ||
+                            quote.projectNotes ||
+                            quote.preferredContactMethod ||
+                            (quote.referenceLinks && quote.referenceLinks.length > 0) ||
+                            (quote.referenceImages && quote.referenceImages.length > 0) ||
+                            quote.briefDocument) && (
+                            <div className="space-y-3 border-t border-slate-800 pt-3">
+                              {quote.preferredContactMethod && (
+                                <div className="flex items-center gap-2 text-slate-200">
+                                  <span className="text-sky-400">
+                                    {CONTACT_METHOD_ICON[quote.preferredContactMethod]}
+                                  </span>
+                                  <span className="text-slate-400">Preferred Contact:</span>
+                                  <span className="font-semibold">
+                                    {getContactMethodMeta(quote.preferredContactMethod).label}
+                                  </span>
+                                  <span className="text-[11px] text-slate-400">
+                                    ({getContactMethodMeta(quote.preferredContactMethod).description})
+                                  </span>
+                                </div>
+                              )}
                               {quote.preferredTimeline && (
                                 <div className="flex items-center gap-2 text-slate-200">
                                   <Calendar className="h-3.5 w-3.5 shrink-0 text-sky-400" />
@@ -886,11 +991,107 @@ export const QuotationsManager: React.FC = () => {
                                 <div className="admin-quote-metric-tile rounded-lg p-3 space-y-1">
                                   <p className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-slate-400">
                                     <MessageSquare className="h-3 w-3 text-sky-400" />
-                                    Client Notes
+                                    Project Brief &amp; Notes
                                   </p>
                                   <p className="whitespace-pre-wrap leading-relaxed text-slate-200">
                                     {quote.projectNotes}
                                   </p>
+                                </div>
+                              )}
+
+                              {quote.briefDocument && (
+                                <div className="admin-quote-metric-tile flex items-center justify-between gap-3 rounded-lg p-3">
+                                  <div className="flex min-w-0 items-center gap-2.5">
+                                    <span className="admin-overview-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
+                                      <FileText className="h-4 w-4" />
+                                    </span>
+                                    <div className="min-w-0">
+                                      <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                                        Attached Brief Document
+                                      </p>
+                                      <p className="truncate font-semibold text-white">
+                                        {quote.briefDocument.fileName}
+                                      </p>
+                                      {quote.briefDocument.bytes > 0 && (
+                                        <p className="font-mono text-[10px] text-slate-400">
+                                          {formatFileSize(quote.briefDocument.bytes)}
+                                        </p>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <a
+                                    href={quote.briefDocument.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="admin-live-site-link inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-sky-400 transition"
+                                  >
+                                    <span>Open / Download</span>
+                                    <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                </div>
+                              )}
+
+                              {quote.referenceLinks && quote.referenceLinks.length > 0 && (
+                                <div className="space-y-1.5">
+                                  <p className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                                    <Link2 className="h-3 w-3 text-sky-400" />
+                                    Reference Projects &amp; Design URLs ({quote.referenceLinks.length})
+                                  </p>
+                                  <div className="space-y-1.5">
+                                    {quote.referenceLinks.map((link, idx) => (
+                                      <a
+                                        key={`${link.url}-${idx}`}
+                                        href={link.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="admin-quote-metric-tile flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs transition hover:border-sky-400"
+                                      >
+                                        <span className="truncate font-medium text-white">
+                                          {link.label || link.url}
+                                        </span>
+                                        <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-sky-400">
+                                          <span className="hidden max-w-[200px] truncate sm:inline">
+                                            {link.url}
+                                          </span>
+                                          <ExternalLink className="h-3 w-3" />
+                                        </span>
+                                      </a>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+
+                              {quote.referenceImages && quote.referenceImages.length > 0 && (
+                                <div className="space-y-1.5">
+                                  <p className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                                    <ImageIcon className="h-3 w-3 text-sky-400" />
+                                    Reference Images &amp; Designs ({quote.referenceImages.length})
+                                  </p>
+                                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                                    {quote.referenceImages.map((img, idx) => (
+                                      <a
+                                        key={`${img.url}-${idx}`}
+                                        href={img.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="admin-quote-metric-tile group overflow-hidden rounded-lg transition hover:border-sky-400"
+                                      >
+                                        <div className="aspect-video w-full overflow-hidden bg-slate-950">
+                                          <img
+                                            src={img.url}
+                                            alt={img.fileName || `Reference ${idx + 1}`}
+                                            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                                          />
+                                        </div>
+                                        <div className="flex items-center justify-between gap-1 px-2 py-1 font-mono text-[10px] text-slate-300">
+                                          <span className="truncate">
+                                            {img.fileName || `Image ${idx + 1}`}
+                                          </span>
+                                          <ExternalLink className="h-2.5 w-2.5 shrink-0 text-sky-400" />
+                                        </div>
+                                      </a>
+                                    ))}
+                                  </div>
                                 </div>
                               )}
                             </div>

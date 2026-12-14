@@ -6,7 +6,7 @@ import {
   Cpu,
   GraduationCap,
   MessageSquareQuote,
-  Calculator,
+  Handshake,
   Mail,
   ShieldCheck,
   LayoutGrid,
@@ -33,7 +33,7 @@ const SECTION_ICONS: Record<SectionId, React.ReactNode> = {
   skills: <Cpu className="h-5 w-5" />,
   education: <GraduationCap className="h-5 w-5" />,
   testimonials: <MessageSquareQuote className="h-5 w-5" />,
-  quote: <Calculator className="h-5 w-5" />,
+  quote: <Handshake className="h-5 w-5" />,
   contact: <Mail className="h-5 w-5" />,
 };
 

@@ -476,13 +476,42 @@ export const calculateQuoteSchema = z.object({
   extraServiceIds: z.array(z.string().trim().min(1)).max(50).default([]),
 });
 
+const quotationReferenceLinkSchema = z.object({
+  label: z.string().trim().max(120).optional().default(''),
+  url: z
+    .string()
+    .trim()
+    .url('Please enter a valid URL (including https://)')
+    .max(500),
+});
+
+const quotationReferenceImageSchema = z.object({
+  url: z.string().trim().min(1).max(1000),
+  fileName: z.string().trim().max(200).optional().default(''),
+  bytes: z.number().min(0).max(15 * 1024 * 1024).optional().default(0),
+});
+
+const quotationBriefDocumentSchema = z.object({
+  url: z.string().trim().min(1).max(1000),
+  fileName: z.string().trim().min(1).max(200),
+  mimeType: z.string().trim().max(150).optional().default('application/pdf'),
+  bytes: z.number().min(0).max(15 * 1024 * 1024).optional().default(0),
+});
+
 export const submitQuotationSchema = calculateQuoteSchema.extend({
   clientName: z.string().trim().min(2, 'Please enter your name').max(120),
   clientEmail: z.string().trim().email('Please enter a valid email address'),
   clientPhone: z.string().trim().max(40).optional().default(''),
+  preferredContactMethod: z
+    .enum(['whatsapp', 'email', 'online_meeting', 'phone_call'])
+    .optional()
+    .default('whatsapp'),
   company: z.string().trim().max(120).optional().default(''),
-  projectNotes: z.string().trim().max(3000).optional().default(''),
+  projectNotes: z.string().trim().max(5000).optional().default(''),
   preferredTimeline: z.string().trim().max(100).optional().default(''),
+  referenceLinks: z.array(quotationReferenceLinkSchema).max(10).optional().default([]),
+  referenceImages: z.array(quotationReferenceImageSchema).max(6).optional().default([]),
+  briefDocument: quotationBriefDocumentSchema.nullable().optional().default(null),
   disclaimerAcknowledged: z
     .boolean()
     .refine((v) => v === true, 'Please acknowledge that this is a preliminary estimate'),
