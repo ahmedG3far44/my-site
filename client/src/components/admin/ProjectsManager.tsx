@@ -8,7 +8,6 @@ import {
   ExternalLink,
   Film,
   ImagePlus,
-  Sparkles,
 } from 'lucide-react';
 import { z } from 'zod';
 import { usePortfolio } from '../../context/PortfolioContext';
@@ -30,7 +29,6 @@ import {
   RichTextEditor,
   SuccessMessage,
   Textarea,
-  Toggle,
 } from '../ui';
 
 const projectFormSchema = z.object({
@@ -56,8 +54,6 @@ const projectFormSchema = z.object({
   techTags: z.array(z.string().trim().min(1)).min(1, 'Add at least one tech tag'),
   liveUrl: z.string().trim().default(''),
   repoUrl: z.string().trim().default(''),
-  featured: z.boolean().default(false),
-  year: z.string().trim().default('2026'),
 });
 
 interface ProjectDraft {
@@ -71,8 +67,6 @@ interface ProjectDraft {
   techTagsText: string;
   liveUrl: string;
   repoUrl: string;
-  featured: boolean;
-  year: string;
 }
 
 const emptyDraft = (): ProjectDraft => ({
@@ -86,8 +80,6 @@ const emptyDraft = (): ProjectDraft => ({
   techTagsText: 'React 19, TypeScript, TailwindCSS v4',
   liveUrl: '',
   repoUrl: '',
-  featured: false,
-  year: String(new Date().getFullYear()),
 });
 
 const slugify = (text: string) =>
@@ -132,8 +124,6 @@ export const ProjectsManager: React.FC = () => {
       techTagsText: item.techTags.join(', '),
       liveUrl: item.liveUrl || '',
       repoUrl: item.repoUrl || '',
-      featured: item.featured,
-      year: item.year || '2026',
     });
     setModalError(null);
     setFieldErrors({});
@@ -163,8 +153,6 @@ export const ProjectsManager: React.FC = () => {
       techTags,
       liveUrl: draft.liveUrl,
       repoUrl: draft.repoUrl,
-      featured: draft.featured,
-      year: draft.year,
     };
 
     const parsed = projectFormSchema.safeParse(payload);
@@ -292,47 +280,45 @@ export const ProjectsManager: React.FC = () => {
       <ErrorMessage message={error} onClose={() => setError(null)} />
       <SuccessMessage message={success} onClose={() => setSuccess(null)} />
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         {data.projects.map((project, index) => (
-          <Card key={project._id} variant="admin" padding="none" className="overflow-hidden">
-            <div className="flex flex-col sm:flex-row">
-              <div className="relative h-36 w-full shrink-0 bg-slate-950 sm:h-auto sm:w-40">
-                {project.thumbnailUrl ? (
-                  isVideoMediaUrl(project.thumbnailUrl) ? (
-                    <video
+          <Card key={project._id} variant="admin" padding="none" className="flex flex-col overflow-hidden">
+            <div className="relative aspect-video w-full overflow-hidden border-b border-slate-800 bg-slate-950">
+              {project.thumbnailUrl ? (
+                isVideoMediaUrl(project.thumbnailUrl) ? (
+                  <video
+                    src={project.thumbnailUrl}
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    className="relative z-10 h-full w-full object-contain"
+                  />
+                ) : (
+                  <>
+                    <img
                       src={project.thumbnailUrl}
-                      autoPlay
-                      muted
-                      loop
-                      playsInline
-                      className="h-full w-full object-cover"
+                      alt=""
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-xl select-none"
                     />
-                  ) : (
                     <img
                       src={project.thumbnailUrl}
                       alt={project.title}
-                      className="h-full w-full object-cover"
+                      className="relative z-10 h-full w-full object-contain"
                     />
-                  )
-                ) : (
-                  <div className="flex h-full items-center justify-center font-mono text-xs text-slate-500">
-                    No Thumb
-                  </div>
-                )}
-                {project.featured && (
-                  <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-semibold text-amber-300 backdrop-blur">
-                    <Sparkles className="h-3 w-3" />
-                    Featured
-                  </span>
-                )}
-              </div>
+                  </>
+                )
+              ) : (
+                <div className="flex h-full items-center justify-center font-mono text-xs text-slate-500">
+                  No Thumbnail
+                </div>
+              )}
+            </div>
 
-              <div className="flex flex-1 flex-col justify-between p-4">
+            <div className="flex flex-1 flex-col justify-between p-4">
                 <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-semibold text-white">{project.title}</h3>
-                    <span className="font-mono text-xs text-slate-500">{project.year}</span>
-                  </div>
+                  <h3 className="font-semibold text-white">{project.title}</h3>
                   <p className="mt-1 line-clamp-2 text-xs text-slate-400">{project.summary}</p>
                   <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                     {project.videoUrl && (
@@ -412,7 +398,6 @@ export const ProjectsManager: React.FC = () => {
                   </div>
                 </div>
               </div>
-            </div>
           </Card>
         ))}
       </div>
@@ -595,23 +580,6 @@ export const ProjectsManager: React.FC = () => {
               disabled={isSubmitting}
               error={fieldErrors.repoUrl}
               onChange={(e) => setDraft((p) => ({ ...p, repoUrl: e.target.value }))}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input
-              label="Year"
-              value={draft.year}
-              readOnly={isSubmitting}
-              disabled={isSubmitting}
-              onChange={(e) => setDraft((p) => ({ ...p, year: e.target.value }))}
-            />
-            <Toggle
-              label="Featured Project"
-              description="Displays a Featured badge on the project card"
-              checked={draft.featured}
-              disabled={isSubmitting}
-              onChange={(val) => setDraft((p) => ({ ...p, featured: val }))}
             />
           </div>
 

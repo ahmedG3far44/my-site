@@ -46,14 +46,27 @@ import {
 } from '../ui';
 import { DesktopLivePreview } from './DesktopLivePreview';
 
+function formatWallpaperSize(bytes?: number): string {
+  if (!bytes || !Number.isFinite(bytes) || bytes <= 0) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${Math.round(kb)} KB`;
+  const mb = kb / 1024;
+  return `${mb >= 10 ? mb.toFixed(0) : mb.toFixed(1)} MB`;
+}
+
 export const AppearanceManager: React.FC = () => {
-  const { data, syncConfigFromAdmin } = usePortfolio();
+  const { data, syncConfigFromAdmin, reloadPortfolio } = usePortfolio();
 
   const [form, setForm] = useState<SiteConfig>(() => ({
     ...data.config,
     dock: { ...DEFAULT_DOCK_CONFIG, ...(data.config.dock || {}) },
     topBar: { ...DEFAULT_TOPBAR_CONFIG, ...(data.config.topBar || {}) },
   }));
+
+  useEffect(() => {
+    void reloadPortfolio();
+  }, [reloadPortfolio]);
 
   const [newWpName, setNewWpName] = useState('');
   const [isUploadingWp, setIsUploadingWp] = useState(false);
@@ -145,6 +158,7 @@ export const AppearanceManager: React.FC = () => {
           url: uploaded.url,
           publicId: uploaded.publicId,
           mediaType,
+          sizeBytes: file.size,
           setActive: true,
         }
       );
@@ -261,9 +275,28 @@ export const AppearanceManager: React.FC = () => {
                   onChange={(e) => setNewWpName(e.target.value)}
                   className="w-36 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500"
                 />
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-sky-400/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-300 transition hover:bg-sky-500/25">
-                  <UploadCloud className="h-3.5 w-3.5" />
-                  <span>{isUploadingWp ? `Uploading ${wpProgress}%` : 'Upload BG'}</span>
+                <label
+                  aria-disabled={isUploadingWp || isSubmitting || isSyncingWp}
+                  className={`relative inline-flex items-center gap-1.5 overflow-hidden rounded-lg border px-3 py-1.5 text-xs font-semibold transition select-none ${
+                    isUploadingWp || isSubmitting || isSyncingWp
+                      ? 'pointer-events-none cursor-not-allowed border-sky-400/50 bg-sky-500/10 text-sky-200'
+                      : 'cursor-pointer border-sky-400/40 bg-sky-500/15 text-sky-300 hover:bg-sky-500/25'
+                  }`}
+                >
+                  {isUploadingWp && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 left-0 transition-[width] duration-200 ease-out"
+                      style={{
+                        width: `${Math.max(4, Math.min(100, wpProgress))}%`,
+                        backgroundColor: 'color-mix(in srgb, var(--admin-primary, #38bdf8) 45%, transparent)',
+                      }}
+                    />
+                  )}
+                  <UploadCloud className="relative z-10 h-3.5 w-3.5" />
+                  <span className="relative z-10 font-mono">
+                    {isUploadingWp ? `Uploading ${wpProgress}%` : 'Upload BG'}
+                  </span>
                   <input
                     type="file"
                     accept={ACCEPT_ALL_MEDIA_FILES}
@@ -285,20 +318,15 @@ export const AppearanceManager: React.FC = () => {
               </div>
             </div>
 
-            <p className="rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-1.5 font-mono text-[10px] text-slate-400">
-              Animated &amp; Static BG Limits: <span className="text-sky-300">MP4 / WebM</span> ≤ 15 MB ·{' '}
-              <span className="text-emerald-300">GIF / PNG</span> ≤ 5 MB ·{' '}
-              <span className="text-amber-300">JPEG / WebP</span> ≤ 3 MB
-            </p>
-
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {form.wallpapers.map((wp) => {
+              {form.wallpapers.map((wp, idx) => {
                 const isActive = wp.id === form.activeWallpaperId;
                 const isVideo = isVideoMediaUrl(wp.url, wp.mediaType);
                 const isGif = isGifMediaUrl(wp.url);
+                const sizeLabel = !wp.isPreset ? formatWallpaperSize(wp.sizeBytes) : '';
                 return (
                   <div
-                    key={wp.id}
+                    key={`${wp.id}-${idx}`}
                     onClick={() =>
                       !isSubmitting && setForm((p) => ({ ...p, activeWallpaperId: wp.id }))
                     }
@@ -320,24 +348,34 @@ export const AppearanceManager: React.FC = () => {
                     ) : (
                       <img src={wp.url} alt={wp.name} className="h-24 w-full object-cover" />
                     )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-transparent to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/15 to-transparent" />
                     {(isVideo || isGif) && (
                       <span className="absolute top-1.5 left-1.5 rounded bg-sky-500/85 px-1.5 py-0.5 font-mono text-[9px] font-bold text-slate-950">
                         {isVideo ? 'VIDEO' : 'GIF'}
                       </span>
                     )}
-                    <div className="absolute right-2 bottom-1.5 left-2 flex items-center justify-between">
+                    <div className="absolute right-2 bottom-1.5 left-2 flex items-center justify-between gap-1.5">
                       <span
-                        className="truncate text-[11px] font-medium"
-                        style={{ color: '#ffffff', textShadow: '0 1px 3px rgba(0,0,0,0.75)' }}
+                        className="min-w-0 flex-1 truncate text-[11px] font-medium"
+                        style={{ color: '#ffffff', textShadow: '0 1px 3px rgba(0,0,0,0.85)' }}
                       >
                         {wp.name}
                       </span>
-                      {isActive && (
-                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-sky-500 text-slate-950">
-                          <Check className="h-2.5 w-2.5" />
-                        </span>
-                      )}
+                      <div className="flex shrink-0 items-center gap-1">
+                        {sizeLabel && (
+                          <span
+                            className="rounded bg-black/65 px-1.5 py-0.5 font-mono text-[9px] font-semibold backdrop-blur-sm"
+                            style={{ color: '#e2e8f0' }}
+                          >
+                            {sizeLabel}
+                          </span>
+                        )}
+                        {isActive && (
+                          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-sky-500 text-slate-950">
+                            <Check className="h-2.5 w-2.5 stroke-[3]" />
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     {!wp.isPreset && (
@@ -795,20 +833,7 @@ export const AppearanceManager: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 border-t border-slate-800 pt-4 sm:grid-cols-2">
-              <Input
-                label="Daily Temperature Label"
-                placeholder="22°C Sunny"
-                value={form.topBar.temperatureText}
-                readOnly={isSubmitting}
-                disabled={isSubmitting}
-                onChange={(e) =>
-                  setForm((p) => ({
-                    ...p,
-                    topBar: { ...p.topBar, temperatureText: e.target.value },
-                  }))
-                }
-              />
+            <div className="grid grid-cols-1 gap-4 border-t border-slate-800 pt-4">
               <Input
                 label="Location Label (next to Timezone)"
                 placeholder="San Francisco"
@@ -839,14 +864,6 @@ export const AppearanceManager: React.FC = () => {
                 disabled={isSubmitting}
                 onChange={(val) =>
                   setForm((p) => ({ ...p, topBar: { ...p.topBar, showWifi: val } }))
-                }
-              />
-              <Toggle
-                label="Daily Temperature"
-                checked={form.topBar.showTemperature}
-                disabled={isSubmitting}
-                onChange={(val) =>
-                  setForm((p) => ({ ...p, topBar: { ...p.topBar, showTemperature: val } }))
                 }
               />
               <Toggle
@@ -1135,6 +1152,7 @@ export const AppearanceManager: React.FC = () => {
                   ['skills', 'Skills', 'Show skills.json'],
                   ['education', 'Education', 'Show credentials.txt'],
                   ['testimonials', 'Testimonials', 'Show testimonials.md'],
+                  ['quote', 'Quote Estimator', 'Show ./quote regional estimator'],
                   ['contact', 'Contact', 'Show ./send-message.sh'],
                 ] as const
               ).map(([key, label, desc]) => (

@@ -7,9 +7,7 @@ import {
   Wifi,
   WifiOff,
   BatteryFull,
-  CloudSun,
   Clock,
-  MapPin,
 } from 'lucide-react';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { useAuth } from '../../context/AuthContext';
@@ -118,25 +116,13 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
             </span>
           </div>
 
-          {/* Center System Status Telemetry (Date/Time & Location/TZ) */}
+          {/* Center System Status Telemetry (Date/Time) */}
           <div className="hidden items-center gap-3 font-mono text-[11px] lg:flex">
             {activeTopBar.showDateTime && (
               <span className="inline-flex items-center gap-1.5 opacity-90">
                 <Clock className="h-3.5 w-3.5 text-slate-300" />
                 <span>
                   {sys.dateStr} · {sys.timeStr}
-                </span>
-              </span>
-            )}
-            {activeTopBar.showDateTime && activeTopBar.showTimezone && (
-              <span className="h-3 w-px bg-white/15" />
-            )}
-            {activeTopBar.showTimezone && (
-              <span className="inline-flex items-center gap-1.5 opacity-80">
-                <MapPin className="h-3.5 w-3.5 text-slate-300" />
-                <span>
-                  {activeTopBar.locationLabel ? `${activeTopBar.locationLabel} · ` : ''}
-                  {sys.utcOffset}
                 </span>
               </span>
             )}
@@ -153,17 +139,6 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
                 <TerminalIcon className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Restore</span>
               </button>
-            )}
-
-            {/* Temperature */}
-            {activeTopBar.showTemperature && (
-              <span
-                title="Daily Temperature"
-                className="hidden items-center gap-1 rounded-md bg-white/[0.06] px-2 py-1 font-mono text-[11px] sm:inline-flex"
-              >
-                <CloudSun className="h-3.5 w-3.5 text-slate-200" />
-                <span>{activeTopBar.temperatureText || '22°C'}</span>
-              </span>
             )}
 
             {/* Wi-Fi */}
@@ -191,30 +166,43 @@ export const DesktopShell: React.FC<DesktopShellProps> = ({
               </span>
             )}
 
-            {/* Theme Quick Switcher & Admin Link — visible ONLY to logged-in authorized admins */}
+            {/* Theme Quick Switcher & Admin Link — icon-only with smooth hover tooltips, visible ONLY to authorized admins */}
             {isAuthorizedAdmin && (
               <>
-                <button
-                  type="button"
-                  onClick={() => setThemeOpen((prev) => !prev)}
-                  className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 font-mono text-[11px] transition ${
-                    themeOpen
-                      ? 'border-sky-400/50 bg-sky-500/20 text-sky-200'
-                      : 'border-white/10 bg-white/[0.06] hover:bg-white/15'
-                  }`}
-                  title="Customize terminal, dock & background (saved to localStorage)"
-                >
-                  <Palette className="h-3.5 w-3.5 terminal-accent-text" />
-                  <span className="hidden sm:inline">Theme</span>
-                </button>
+                <div className="group relative inline-flex">
+                  <button
+                    type="button"
+                    aria-label="Theme"
+                    onClick={() => setThemeOpen((prev) => !prev)}
+                    className={`inline-flex items-center justify-center rounded-md px-1.5 py-1 text-slate-200 transition-colors duration-200 ${
+                      themeOpen ? 'bg-white/20' : 'bg-white/[0.06] hover:bg-white/15'
+                    }`}
+                  >
+                    <Palette className="h-3.5 w-3.5 text-slate-200" />
+                  </button>
+                  <span
+                    role="tooltip"
+                    className="pointer-events-none absolute top-full left-1/2 z-50 mt-2 -translate-x-1/2 translate-y-1 scale-95 whitespace-nowrap rounded-lg border border-white/15 bg-slate-950/90 px-2.5 py-1 font-mono text-[11px] font-medium text-slate-100 opacity-0 shadow-xl backdrop-blur-md transition-all duration-200 ease-out group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:scale-100 group-focus-within:opacity-100"
+                  >
+                    Theme
+                  </span>
+                </div>
 
-                <Link
-                  to="/admin"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.06] px-2 py-1 font-mono text-[11px] transition hover:border-sky-400/50 hover:bg-sky-500/20 hover:text-sky-200"
-                >
-                  <ShieldCheck className="h-3.5 w-3.5 terminal-accent-text" />
-                  <span>Admin</span>
-                </Link>
+                <div className="group relative inline-flex">
+                  <Link
+                    to="/admin"
+                    aria-label="Admin"
+                    className="inline-flex items-center justify-center rounded-md bg-white/[0.06] px-1.5 py-1 text-slate-200 transition-colors duration-200 hover:bg-white/15"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5 text-slate-200" />
+                  </Link>
+                  <span
+                    role="tooltip"
+                    className="pointer-events-none absolute top-full right-0 z-50 mt-2 translate-y-1 scale-95 whitespace-nowrap rounded-lg border border-white/15 bg-slate-950/90 px-2.5 py-1 font-mono text-[11px] font-medium text-slate-100 opacity-0 shadow-xl backdrop-blur-md transition-all duration-200 ease-out group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:scale-100 group-focus-within:opacity-100"
+                  >
+                    Admin
+                  </span>
+                </div>
               </>
             )}
           </div>

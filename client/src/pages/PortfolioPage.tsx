@@ -29,6 +29,18 @@ export const PortfolioPage: React.FC = () => {
   const handleSelectSection = (section: SectionId) => {
     if (data.config.visibleSections[section] === false) return;
     setActiveSection(section);
+    setTerminalMinimized(false);
+    saveLocalTerminalPrefs({ lastSection: section });
+  };
+
+  const handleDockSelectSection = (section: SectionId) => {
+    if (data.config.visibleSections[section] === false) return;
+    if (activeSection === section) {
+      setTerminalMinimized((prev) => !prev);
+      return;
+    }
+    setActiveSection(section);
+    setTerminalMinimized(false);
     saveLocalTerminalPrefs({ lastSection: section });
   };
 
@@ -50,9 +62,8 @@ export const PortfolioPage: React.FC = () => {
       <BottomDock
         activeSection={activeSection}
         visibleSections={data.config.visibleSections}
-        onSelectSection={handleSelectSection}
+        onSelectSection={handleDockSelectSection}
         terminalMinimized={terminalMinimized}
-        onRestoreTerminal={() => setTerminalMinimized(false)}
       />
     </>
   );

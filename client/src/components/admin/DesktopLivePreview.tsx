@@ -3,15 +3,14 @@ import {
   Wifi,
   WifiOff,
   BatteryFull,
-  CloudSun,
   Clock,
-  MapPin,
   User,
   Briefcase,
   FolderKanban,
   Cpu,
   GraduationCap,
   MessageSquareQuote,
+  Calculator,
   Mail,
   ShieldCheck,
   LayoutGrid,
@@ -35,6 +34,7 @@ const MINI_ICONS: Record<SectionId, React.ReactNode> = {
   skills: <Cpu className="h-3.5 w-3.5" />,
   education: <GraduationCap className="h-3.5 w-3.5" />,
   testimonials: <MessageSquareQuote className="h-3.5 w-3.5" />,
+  quote: <Calculator className="h-3.5 w-3.5" />,
   contact: <Mail className="h-3.5 w-3.5" />,
 };
 
@@ -267,7 +267,7 @@ export const DesktopLivePreview: React.FC<DesktopLivePreviewProps> = ({ config }
                 <span className="truncate">{config.logoText}</span>
               </div>
 
-              {/* Center Date/Time + Location */}
+              {/* Center Date/Time */}
               <div className="hidden items-center gap-1.5 font-mono text-[9px] opacity-90 sm:flex">
                 {topBar.showDateTime && (
                   <span className="inline-flex items-center gap-1">
@@ -275,23 +275,10 @@ export const DesktopLivePreview: React.FC<DesktopLivePreviewProps> = ({ config }
                     {sys.dateStr} {sys.timeStr}
                   </span>
                 )}
-                {topBar.showTimezone && (
-                  <span className="inline-flex items-center gap-0.5 opacity-80">
-                    <MapPin className="h-2.5 w-2.5 text-slate-300" />
-                    {topBar.locationLabel ? `${topBar.locationLabel.slice(0, 10)} ` : ''}
-                    {sys.utcOffset}
-                  </span>
-                )}
               </div>
 
-              {/* Right Telemetry: Temp, Wifi, Battery */}
+              {/* Right Telemetry: Wifi, Battery */}
               <div className="flex shrink-0 items-center gap-1.5 font-mono text-[9px]">
-                {topBar.showTemperature && (
-                  <span className="inline-flex items-center gap-0.5 rounded bg-white/10 px-1 py-0.5">
-                    <CloudSun className="h-2.5 w-2.5 text-slate-200" />
-                    {topBar.temperatureText || '22°C'}
-                  </span>
-                )}
                 {topBar.showWifi && (
                   <span className="inline-flex items-center">
                     {sys.isOnline ? (

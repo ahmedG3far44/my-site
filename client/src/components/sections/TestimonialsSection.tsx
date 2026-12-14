@@ -19,10 +19,7 @@ export const TestimonialsSection: React.FC<TestimonialsSectionProps> = ({ testim
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between border-b border-white/10 pb-3">
-        <div>
-          <p className="font-mono text-xs terminal-accent-text">// PEER_ENDORSEMENTS</p>
-          <h2 className="mt-0.5 text-xl font-bold">Testimonials</h2>
-        </div>
+        <h2 className="text-xl font-bold">Testimonials</h2>
         <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 font-mono text-xs opacity-75">
           {testimonials.length} {testimonials.length === 1 ? 'quote' : 'quotes'}
         </span>

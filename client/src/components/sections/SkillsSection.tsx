@@ -24,10 +24,7 @@ export const SkillsSection: React.FC<SkillsSectionProps> = ({ skills }) => {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between border-b border-white/10 pb-3">
-        <div>
-          <p className="font-mono text-xs terminal-accent-text">// TECHNICAL_STACK</p>
-          <h2 className="mt-0.5 text-xl font-bold">Skills &amp; Capabilities</h2>
-        </div>
+        <h2 className="text-xl font-bold">Skills &amp; Capabilities</h2>
         <div className="hidden items-center gap-3 font-mono text-[11px] sm:flex">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full terminal-accent-bg" /> Core

@@ -74,6 +74,28 @@ export const AdminThemeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     applyAdminThemeCssVars(activeColors);
   }, [activeColors]);
 
+  // Load active admin theme colors immediately (even before JWT check finishes)
+  // so ProtectedRoute / redirecting / AdminLoginPage always match the active Admin theme.
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const res = await api.get<{
+          success: boolean;
+          data?: { activeTheme: AdminThemeItem | null };
+        }>('/admin-themes/active', { skipAuthRefresh: true, cache: 'no-store' });
+        if (mounted && res.success && res.data?.activeTheme) {
+          setActiveTheme((prev) => prev || res.data!.activeTheme);
+        }
+      } catch {
+        // Keep default tokens if offline
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
   const reloadThemes = useCallback(async () => {
     if (!isAdmin) return;
     setIsLoading(true);
@@ -84,7 +106,7 @@ export const AdminThemeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         setActiveTheme(res.data.activeTheme || res.data.themes?.[0] || null);
       }
     } catch {
-      // Fall back to default tokens if offline
+      // Fall back to active or default tokens if offline
     } finally {
       setIsLoading(false);
     }
@@ -95,8 +117,6 @@ export const AdminThemeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       reloadThemes();
     } else {
       setThemes([]);
-      setActiveTheme(null);
-      applyAdminThemeCssVars(DEFAULT_ADMIN_THEME_COLORS);
     }
   }, [isAdmin, reloadThemes]);
 

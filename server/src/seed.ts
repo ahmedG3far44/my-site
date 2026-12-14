@@ -10,6 +10,20 @@ import { Education } from './models/Education';
 import { Testimonial } from './models/Testimonial';
 import { ContactInfo } from './models/Contact';
 import { AdminTheme } from './models/AdminTheme';
+import {
+  DEFAULT_PRICING_CONFIG,
+  getOrCreatePricingConfig,
+} from './services/pricingEngine.service';
+import { getExchangeRates } from './services/exchangeRate.service';
+import {
+  LEGACY_DEMO_PROJECT_SLUGS,
+  SCRAPED_PROJECTS_SEED,
+} from './data/scrapedProjectsSeed';
+import {
+  EXPERIENCE_SEED,
+  LEGACY_DEMO_EXPERIENCE_COMPANIES,
+} from './data/experienceSeed';
+import { ensureUniqueWallpaperIds } from './routes/config.routes';
 
 const PRESET_WALLPAPERS = [
   {
@@ -76,6 +90,7 @@ export async function seedDatabase(): Promise<void> {
         skills: true,
         education: true,
         testimonials: true,
+        quote: true,
         contact: true,
       },
       theme: {
@@ -140,13 +155,26 @@ export async function seedDatabase(): Promise<void> {
     });
     console.log('[seed] Created default SiteConfig');
   } else {
-    // Ensure existing SiteConfig documents have dock, topBar & seo defaults
+    // Ensure existing SiteConfig documents have unique wallpaper IDs & dock/topBar/seo/quote defaults
     const existing = await SiteConfig.findOne();
-    if (existing && (!existing.dock || !existing.topBar || !existing.seo)) {
+    if (existing) {
+      await ensureUniqueWallpaperIds(existing);
+    }
+    if (
+      existing &&
+      (!existing.dock ||
+        !existing.topBar ||
+        !existing.seo ||
+        typeof existing.visibleSections?.quote !== 'boolean')
+    ) {
       await SiteConfig.updateOne(
         { _id: existing._id },
         {
           $set: {
+            'visibleSections.quote':
+              typeof existing.visibleSections?.quote === 'boolean'
+                ? existing.visibleSections.quote
+                : true,
             dock: existing.dock || {
               style: 'macos',
               position: 'bottom',
@@ -296,136 +324,46 @@ export async function seedDatabase(): Promise<void> {
     }
   }
 
-  // 4. Experience
-  const expCount = await Experience.countDocuments();
-  if (expCount === 0) {
-    await Experience.insertMany([
-      {
-        role: 'Staff Software Engineer',
-        company: 'Vercelian Labs',
-        location: 'San Francisco, CA (Hybrid)',
-        startDate: 'Jan 2024',
-        endDate: 'Present',
-        current: true,
-        description:
-          '<p>Leading the developer experience and real-time deployment observability platform across 4 product squads.</p><ul><li>Redesigned the log streaming pipeline with WebSockets &amp; virtualized rendering, cutting p95 browser frame time by <strong>68%</strong>.</li><li>Authored the company-wide TypeScript + Zod API contract toolkit adopted by 18 microservices.</li></ul>',
-        highlights: [
-          'Reduced dashboard bundle size by 42% through modular code-splitting',
-          'Mentored 6 senior engineers on system design and frontend performance',
-        ],
-        techStack: ['React 19', 'TypeScript', 'Node.js', 'MongoDB', 'Redis', 'Tailwind CSS'],
-        order: 0,
-      },
-      {
-        role: 'Senior Full-Stack Engineer',
-        company: 'Linearity Cloud',
-        location: 'Remote',
-        startDate: 'Mar 2021',
-        endDate: 'Dec 2023',
-        current: false,
-        description:
-          '<p>Core engineer on the collaborative workspace engine and headless CMS API.</p><ul><li>Engineered JWT cookie-based multi-tenant auth with seamless refresh token rotation.</li><li>Shipped a block-based rich-text collaboration engine handling 12k concurrent editors.</li></ul>',
-        highlights: [
-          '99.98% uptime across EU and US production clusters',
-          'Built zero-downtime schema migration runner for MongoDB & PostgreSQL',
-        ],
-        techStack: ['TypeScript', 'Express', 'React', 'GraphQL', 'Docker', 'AWS'],
-        order: 1,
-      },
-      {
-        role: 'Full-Stack Developer',
-        company: 'Northstar Studio',
-        location: 'Austin, TX',
-        startDate: 'Jun 2019',
-        endDate: 'Feb 2021',
-        current: false,
-        description:
-          '<p>Delivered interactive web applications, custom CMS platforms, and design systems for B2B SaaS startups.</p>',
-        highlights: [
-          'Shipped 11 production web platforms from architecture to launch',
-          'Created an accessible UI component library reused across all client apps',
-        ],
-        techStack: ['React', 'Node.js', 'Express', 'MongoDB', 'SCSS'],
-        order: 2,
-      },
-    ]);
-    console.log('[seed] Created default Experiences');
+  // 4. Experience (MAIM Digital Solutions & GMind)
+  const existingExperiences = await Experience.find({}, { company: 1 }).lean();
+  const hasOnlyLegacyDemoExperiences =
+    existingExperiences.length > 0 &&
+    existingExperiences.every((e) =>
+      (LEGACY_DEMO_EXPERIENCE_COMPANIES as readonly string[]).includes(e.company)
+    );
+
+  if (existingExperiences.length === 0) {
+    await Experience.insertMany(EXPERIENCE_SEED);
+    console.log(`[seed] Created ${EXPERIENCE_SEED.length} work experiences`);
+  } else if (hasOnlyLegacyDemoExperiences) {
+    await Experience.deleteMany({
+      company: { $in: [...LEGACY_DEMO_EXPERIENCE_COMPANIES] },
+    });
+    await Experience.insertMany(EXPERIENCE_SEED);
+    console.log(
+      `[seed] Replaced legacy demo experiences with ${EXPERIENCE_SEED.length} real work experiences`
+    );
   }
 
-  // 5. Projects
-  const projCount = await Project.countDocuments();
-  if (projCount === 0) {
-    await Project.insertMany([
-      {
-        title: 'Nebula Trace Studio',
-        slug: 'nebula-trace-studio',
-        summary:
-          'Real-time distributed tracing and flamegraph debugger built for high-throughput Node.js and Rust microservices.',
-        content:
-          '<h2>Architecture Overview</h2><p>Nebula Trace Studio ingests OpenTelemetry spans at up to <strong>120,000 events/sec</strong> and renders interactive flamegraphs directly in the browser without lag.</p><h3>Key Engineering Highlights</h3><ul><li>Custom canvas flamegraph renderer supporting smooth 60fps pan &amp; zoom</li><li>Zero-copy binary ingestion gateway written in TypeScript &amp; Rust</li><li>Role-based workspace sharing with instant permalink snapshots</li></ul><table><tbody><tr><th>Metric</th><th>Before</th><th>After</th></tr><tr><td>Query Latency (p95)</td><td>1,420ms</td><td>48ms</td></tr><tr><td>Memory Footprint</td><td>940MB</td><td>210MB</td></tr></tbody></table><blockquote><p>Adopted by 14 engineering teams to debug production latency regressions in minutes instead of hours.</p></blockquote>',
-        thumbnailUrl:
-          'https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=1400&q=85',
-        videoUrl: '',
-        gallery: [
-          {
-            url: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1400&q=85',
-            caption: 'Live latency telemetry & anomaly detection panel',
-          },
-          {
-            url: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1400&q=85',
-            caption: 'Distributed ingestion pipeline topology',
-          },
-        ],
-        techTags: ['React 19', 'TypeScript', 'Node.js', 'Canvas API', 'WebSockets', 'Tailwind v4'],
-        liveUrl: 'https://nebula-trace.example.com',
-        repoUrl: 'https://github.com/example/nebula-trace',
-        featured: true,
-        year: '2026',
-        order: 0,
-      },
-      {
-        title: 'Aether Design OS',
-        slug: 'aether-design-os',
-        summary:
-          'A multi-theme glassmorphic design token compiler and interactive component workbench for product teams.',
-        content:
-          '<h2>Design Tokens Meets Code</h2><p>Aether compiles Figma variables directly into CSS <code>@theme</code> tokens, React primitives, and accessibility audit reports.</p><h3>Features</h3><ol><li>Live visual token playground with WCAG contrast verification</li><li>Automated PR previews with visual diff snapshots</li><li>Zero-runtime Tailwind v4 CSS variable output</li></ol>',
-        thumbnailUrl:
-          'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1400&q=85',
-        videoUrl: '',
-        gallery: [
-          {
-            url: 'https://images.unsplash.com/photo-1634017839464-5c339ebe3cb4?auto=format&fit=crop&w=1400&q=85',
-            caption: 'Token preview matrix & glass material inspector',
-          },
-        ],
-        techTags: ['TailwindCSS v4', 'React', 'Zod', 'Express', 'Cloudinary'],
-        liveUrl: 'https://aether-os.example.com',
-        repoUrl: 'https://github.com/example/aether-os',
-        featured: true,
-        year: '2025',
-        order: 1,
-      },
-      {
-        title: 'Sentinel Auth Gateway',
-        slug: 'sentinel-auth-gateway',
-        summary:
-          'Drop-in JWT access & rotating refresh-token authentication gateway with cookie hardening and RBAC middleware.',
-        content:
-          '<h2>Security First, Zero Boilerplate</h2><p>Built to eliminate fragile hand-rolled auth across Express microservices. Includes automatic refresh-token reuse detection, Zod schema validation, and audit trails.</p><pre><code>app.use("/api/admin", authenticate, authorize("admin"));</code></pre>',
-        thumbnailUrl:
-          'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=1400&q=85',
-        videoUrl: '',
-        gallery: [],
-        techTags: ['Express', 'TypeScript', 'JWT', 'Mongoose', 'Zod', 'Security'],
-        liveUrl: 'https://sentinel-auth.example.com',
-        repoUrl: 'https://github.com/example/sentinel-auth',
-        featured: false,
-        year: '2025',
-        order: 2,
-      },
-    ]);
-    console.log('[seed] Created default Projects');
+  // 5. Projects (scraped from https://ahmedg3far.online)
+  const existingProjects = await Project.find({}, { slug: 1 }).lean();
+  const hasOnlyLegacyDemoProjects =
+    existingProjects.length > 0 &&
+    existingProjects.every((p) =>
+      (LEGACY_DEMO_PROJECT_SLUGS as readonly string[]).includes(p.slug)
+    );
+
+  if (existingProjects.length === 0) {
+    await Project.insertMany(SCRAPED_PROJECTS_SEED);
+    console.log(
+      `[seed] Created ${SCRAPED_PROJECTS_SEED.length} scraped projects from ahmedg3far.online`
+    );
+  } else if (hasOnlyLegacyDemoProjects) {
+    await Project.deleteMany({ slug: { $in: [...LEGACY_DEMO_PROJECT_SLUGS] } });
+    await Project.insertMany(SCRAPED_PROJECTS_SEED);
+    console.log(
+      `[seed] Replaced legacy demo projects with ${SCRAPED_PROJECTS_SEED.length} scraped projects from ahmedg3far.online`
+    );
   }
 
   // 6. Skills
@@ -678,4 +616,15 @@ export async function seedDatabase(): Promise<void> {
     ]);
     console.log('[seed] Created default Admin Dashboard themes');
   }
+
+  // 11. Regional Pricing & Dynamic Hourly Rate Configuration (single global record)
+  const existingPricing = await getOrCreatePricingConfig();
+  const cacheDurationHours =
+    existingPricing?.cacheDurationHours || DEFAULT_PRICING_CONFIG.cacheDurationHours;
+  console.log(
+    `[seed] Global PricingConfig ready ($${existingPricing.baseHourlyRateUsd}/hr ${existingPricing.baseCurrency}, ${existingPricing.productiveHoursPerDay}h/day, ${existingPricing.workingDaysPerWeek}d/wk)`
+  );
+
+  // Non-blocking warm-up of backend exchange-rate cache so first client estimate is instant
+  void getExchangeRates(cacheDurationHours).catch(() => undefined);
 }

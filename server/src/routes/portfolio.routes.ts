@@ -7,15 +7,16 @@ import { SkillGroup } from '../models/SkillGroup';
 import { Education } from '../models/Education';
 import { Testimonial } from '../models/Testimonial';
 import { ContactInfo } from '../models/Contact';
+import { ensureUniqueWallpaperIds } from './config.routes';
 
 const router = Router();
 
 // GET /api/portfolio — Aggregated public bootstrap endpoint
 router.get('/', async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const [config, about, experiences, projects, skills, education, testimonials, contact] =
+    const [configDoc, about, experiences, projects, skills, education, testimonials, contact] =
       await Promise.all([
-        SiteConfig.findOne().lean(),
+        SiteConfig.findOne(),
         About.findOne().lean(),
         Experience.find().sort({ order: 1, createdAt: -1 }).lean(),
         Project.find().sort({ order: 1, createdAt: -1 }).lean(),
@@ -25,6 +26,10 @@ router.get('/', async (_req: Request, res: Response, next: NextFunction): Promis
         ContactInfo.findOne().lean(),
       ]);
 
+    await ensureUniqueWallpaperIds(configDoc);
+    const config = configDoc ? configDoc.toObject() : null;
+
+    res.setHeader('Cache-Control', 'no-store');
     res.json({
       success: true,
       data: {

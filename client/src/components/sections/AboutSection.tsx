@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ExternalLink,
   FileText,
@@ -50,19 +50,6 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ about, onNavigateSec
   const { username, hostname, workspaceLabel } = data.config;
   const [graphicMode, setGraphicMode] = useState<'image' | 'ascii'>('image');
 
-  const lastLogin = useMemo(() => {
-    const now = new Date();
-    return now.toLocaleString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-    });
-  }, []);
-
   const promptTitle = `${username}@${hostname}`;
   const divider = '-'.repeat(Math.max(14, promptTitle.length));
   const imageSrc = about.avatarUrl || DEFAULT_NEOFETCH_IMAGE;
@@ -72,7 +59,6 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ about, onNavigateSec
       {/* Authentic Arch TTY Header */}
       <div className="space-y-0.5 text-xs leading-relaxed opacity-80">
         <p>{workspaceLabel} 6.12.0-arch1-1 (tty1)</p>
-        <p className="opacity-70">Last login: {lastLogin} on tty1</p>
         <p className="pt-1 text-[13px] opacity-100">
           <span className="opacity-65">[</span>
           <span className="font-semibold terminal-accent-text">{promptTitle}</span>
@@ -291,7 +277,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ about, onNavigateSec
         <div className="space-y-3 border-t border-white/10 pt-5">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold terminal-accent-text">
-              // CORE_TOOLS_&amp;_INFRASTRUCTURE
+              Core Tools &amp; Infrastructure
             </span>
             <span className="hidden items-center gap-1 opacity-60 sm:inline-flex">
               <span>[{promptTitle} ~]$</span>

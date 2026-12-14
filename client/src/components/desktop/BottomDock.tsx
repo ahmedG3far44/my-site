@@ -6,6 +6,7 @@ import {
   Cpu,
   GraduationCap,
   MessageSquareQuote,
+  Calculator,
   Mail,
   ShieldCheck,
   LayoutGrid,
@@ -22,7 +23,6 @@ interface BottomDockProps {
   visibleSections: VisibleSections;
   onSelectSection: (section: SectionId) => void;
   terminalMinimized: boolean;
-  onRestoreTerminal: () => void;
   dockOverride?: DockConfig;
 }
 
@@ -33,6 +33,7 @@ const SECTION_ICONS: Record<SectionId, React.ReactNode> = {
   skills: <Cpu className="h-5 w-5" />,
   education: <GraduationCap className="h-5 w-5" />,
   testimonials: <MessageSquareQuote className="h-5 w-5" />,
+  quote: <Calculator className="h-5 w-5" />,
   contact: <Mail className="h-5 w-5" />,
 };
 
@@ -41,7 +42,6 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   visibleSections,
   onSelectSection,
   terminalMinimized,
-  onRestoreTerminal,
   dockOverride,
 }) => {
   const { activeDock } = usePortfolio();
@@ -167,18 +167,23 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   })();
 
   // Active indicator bar/dot per OS style & orientation
-  const renderActiveIndicator = () => {
+  const renderActiveIndicator = (minimizedState = false) => {
     const colorClass = dock.style === 'ubuntu' ? 'bg-orange-500' : 'terminal-accent-bg';
+    const stateClass = minimizedState
+      ? 'opacity-45 scale-75 transition-all duration-200'
+      : 'opacity-100 scale-100 transition-all duration-200';
 
     if (dock.style === 'windows') {
       return isVertical ? (
         <span
           className={`absolute ${
             dock.position === 'left' ? 'left-0.5' : 'right-0.5'
-          } h-4 w-[3px] rounded-full ${colorClass}`}
+          } h-4 w-[3px] rounded-full ${colorClass} ${stateClass}`}
         />
       ) : (
-        <span className={`absolute bottom-0.5 h-[3px] w-4 rounded-full ${colorClass}`} />
+        <span
+          className={`absolute bottom-0.5 h-[3px] w-4 rounded-full ${colorClass} ${stateClass}`}
+        />
       );
     }
 
@@ -187,10 +192,10 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         <span
           className={`absolute ${
             dock.position === 'left' ? '-left-1.5' : '-right-1.5'
-          } h-5 w-1 rounded-full ${colorClass}`}
+          } h-5 w-1 rounded-full ${colorClass} ${stateClass}`}
         />
       ) : (
-        <span className={`absolute -bottom-1 h-1 w-5 rounded-full ${colorClass}`} />
+        <span className={`absolute -bottom-1 h-1 w-5 rounded-full ${colorClass} ${stateClass}`} />
       );
     }
 
@@ -198,10 +203,12 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       <span
         className={`absolute ${
           dock.position === 'left' ? '-left-1.5' : '-right-1.5'
-        } h-1.5 w-1.5 rounded-full ${colorClass}`}
+        } h-1.5 w-1.5 rounded-full ${colorClass} ${stateClass}`}
       />
     ) : (
-      <span className={`absolute -bottom-1.5 h-1.5 w-1.5 rounded-full ${colorClass}`} />
+      <span
+        className={`absolute -bottom-1.5 h-1.5 w-1.5 rounded-full ${colorClass} ${stateClass}`}
+      />
     );
   };
 
@@ -223,10 +230,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
           <>
             <button
               type="button"
-              onClick={() => {
-                if (terminalMinimized) onRestoreTerminal();
-                onSelectSection('about');
-              }}
+              onClick={() => onSelectSection('about')}
               title="Start / About"
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-sky-400 transition hover:bg-white/10"
             >
@@ -241,17 +245,17 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         )}
 
         {items.map((section) => {
-          const isActive = activeSection === section.id && !terminalMinimized;
+          const isCurrent = activeSection === section.id;
+          const isActive = isCurrent && !terminalMinimized;
+          const isMinimizedCurrent = isCurrent && terminalMinimized;
           return (
             <button
               key={section.id}
               type="button"
-              onClick={() => {
-                if (terminalMinimized) onRestoreTerminal();
-                onSelectSection(section.id);
-              }}
+              onClick={() => onSelectSection(section.id)}
               className={getItemButtonClass(isActive)}
               aria-label={section.label}
+              aria-pressed={isActive}
             >
               {SECTION_ICONS[section.id]}
               {dock.showLabels && !isVertical && (
@@ -267,7 +271,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 </span>
               )}
 
-              {isActive && renderActiveIndicator()}
+              {(isActive || isMinimizedCurrent) && renderActiveIndicator(isMinimizedCurrent)}
             </button>
           );
         })}

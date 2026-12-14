@@ -1,5 +1,20 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { DockConfig, PortfolioBundle, SiteConfig, TerminalTheme, TopBarConfig } from '../types';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  DockConfig,
+  PortfolioBundle,
+  SiteConfig,
+  TerminalTheme,
+  TopBarConfig,
+  WallpaperItem,
+} from '../types';
 import {
   DEFAULT_DOCK_CONFIG,
   DEFAULT_PORTFOLIO_DATA,
@@ -10,14 +25,23 @@ import { applySeoMetadata } from '../utils/seoMeta';
 import { api } from '../services/api';
 import {
   applyThemeCssVariables,
-  clearLocalTerminalPrefs,
   loadLocalTerminalPrefs,
   saveLocalTerminalPrefs,
 } from '../services/themeStorage';
+import { useAuth } from './AuthContext';
+
+interface AppearancePatchPayload {
+  theme?: TerminalTheme;
+  dock?: DockConfig;
+  topBar?: TopBarConfig;
+  activeWallpaperId?: string;
+}
 
 interface PortfolioContextValue {
   data: PortfolioBundle;
   isLoading: boolean;
+  isSyncingAppearance: boolean;
+  appearanceSyncError: string | null;
   error: string | null;
   activeTheme: TerminalTheme;
   activeDock: DockConfig;
@@ -36,7 +60,29 @@ interface PortfolioContextValue {
 
 const PortfolioContext = createContext<PortfolioContextValue | null>(null);
 
+function ensureUniqueClientWallpapers(wallpapers: WallpaperItem[]): WallpaperItem[] {
+  const seen = new Set<string>();
+  return wallpapers.map((wp, idx) => {
+    let id = wp.id || `wp-${idx}`;
+    if (seen.has(id)) {
+      id = `${id}-${idx}`;
+    }
+    seen.add(id);
+    return id === wp.id ? wp : { ...wp, id };
+  });
+}
+
 function normalizeConfig(raw?: Partial<SiteConfig>): SiteConfig {
+  const rawWallpapers =
+    raw?.wallpapers && raw.wallpapers.length > 0
+      ? ensureUniqueClientWallpapers(raw.wallpapers)
+      : DEFAULT_PORTFOLIO_DATA.config.wallpapers;
+
+  const activeId =
+    raw?.activeWallpaperId && rawWallpapers.some((w) => w.id === raw.activeWallpaperId)
+      ? raw.activeWallpaperId
+      : rawWallpapers[0]?.id || 'preset-aurora';
+
   return {
     ...DEFAULT_PORTFOLIO_DATA.config,
     ...raw,
@@ -63,41 +109,120 @@ function normalizeConfig(raw?: Partial<SiteConfig>): SiteConfig {
         ? raw.seo.keywords
         : DEFAULT_SEO_CONFIG.keywords,
     },
-    wallpapers:
-      raw?.wallpapers && raw.wallpapers.length > 0
-        ? raw.wallpapers
-        : DEFAULT_PORTFOLIO_DATA.config.wallpapers,
+    activeWallpaperId: activeId,
+    wallpapers: rawWallpapers,
+  };
+}
+
+function buildInitialPortfolioData(): PortfolioBundle {
+  const cached = loadLocalTerminalPrefs();
+  return {
+    ...DEFAULT_PORTFOLIO_DATA,
+    config: normalizeConfig({
+      ...DEFAULT_PORTFOLIO_DATA.config,
+      theme: cached.theme || DEFAULT_PORTFOLIO_DATA.config.theme,
+      dock: cached.dock || DEFAULT_DOCK_CONFIG,
+      topBar: cached.topBar || DEFAULT_TOPBAR_CONFIG,
+      activeWallpaperId: cached.activeWallpaperId || DEFAULT_PORTFOLIO_DATA.config.activeWallpaperId,
+    }),
   };
 }
 
 export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [data, setData] = useState<PortfolioBundle>(DEFAULT_PORTFOLIO_DATA);
+  const { isAuthenticated, user } = useAuth();
+  const isAuthorizedAdmin = Boolean(isAuthenticated && user?.role === 'admin');
+
+  const [data, setData] = useState<PortfolioBundle>(buildInitialPortfolioData);
   const [isLoading, setIsLoading] = useState(true);
+  const [isSyncingAppearance, setIsSyncingAppearance] = useState(false);
+  const [appearanceSyncError, setAppearanceSyncError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const [localThemeOverride, setLocalThemeOverride] = useState<TerminalTheme | null>(() => {
-    return loadLocalTerminalPrefs().theme ?? null;
-  });
+  const pendingPatchRef = useRef<AppearancePatchPayload>({});
+  const persistTimerRef = useRef<number | null>(null);
+  const persistSeqRef = useRef(0);
 
-  const [localDockOverride, setLocalDockOverride] = useState<DockConfig | null>(() => {
-    return loadLocalTerminalPrefs().dock ?? null;
-  });
+  const persistAppearancePatch = useCallback(
+    (patch: AppearancePatchPayload, immediate = false) => {
+      if (!isAuthorizedAdmin) return;
 
-  const [localTopBarOverride, setLocalTopBarOverride] = useState<TopBarConfig | null>(() => {
-    return loadLocalTerminalPrefs().topBar ?? null;
-  });
+      pendingPatchRef.current = {
+        ...pendingPatchRef.current,
+        ...patch,
+      };
 
-  const [localWallpaperOverride, setLocalWallpaperOverride] = useState<string | null>(() => {
-    return loadLocalTerminalPrefs().activeWallpaperId ?? null;
-  });
+      if (persistTimerRef.current !== null) {
+        window.clearTimeout(persistTimerRef.current);
+        persistTimerRef.current = null;
+      }
+
+      const flush = async () => {
+        const payload = { ...pendingPatchRef.current };
+        pendingPatchRef.current = {};
+        if (Object.keys(payload).length === 0) return;
+
+        const seq = ++persistSeqRef.current;
+        setIsSyncingAppearance(true);
+        setAppearanceSyncError(null);
+        try {
+          const res = await api.patch<{ success: boolean; data: SiteConfig }>(
+            '/config/appearance',
+            payload
+          );
+          if (seq === persistSeqRef.current && res.success && res.data) {
+            const normalized = normalizeConfig(res.data);
+            setData((prev) => ({ ...prev, config: normalized }));
+            saveLocalTerminalPrefs({
+              theme: normalized.theme,
+              dock: normalized.dock,
+              topBar: normalized.topBar,
+              activeWallpaperId: normalized.activeWallpaperId,
+            });
+          }
+        } catch (err) {
+          if (seq === persistSeqRef.current) {
+            setAppearanceSyncError(
+              err instanceof Error ? err.message : 'Failed to sync appearance changes.'
+            );
+          }
+        } finally {
+          if (seq === persistSeqRef.current) {
+            setIsSyncingAppearance(false);
+          }
+        }
+      };
+
+      if (immediate) {
+        void flush();
+      } else {
+        persistTimerRef.current = window.setTimeout(() => {
+          persistTimerRef.current = null;
+          void flush();
+        }, 220);
+      }
+    },
+    [isAuthorizedAdmin]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (persistTimerRef.current !== null) {
+        window.clearTimeout(persistTimerRef.current);
+      }
+    };
+  }, []);
 
   const reloadPortfolio = useCallback(async () => {
     try {
       setError(null);
-      const res = await api.get<{ success: boolean; data: Partial<PortfolioBundle> }>('/portfolio');
+      const res = await api.get<{ success: boolean; data: Partial<PortfolioBundle> }>(
+        '/portfolio',
+        { cache: 'no-store' }
+      );
       if (res.success && res.data) {
+        const normalizedConfig = normalizeConfig(res.data.config);
         setData({
-          config: normalizeConfig(res.data.config),
+          config: normalizedConfig,
           about: {
             ...DEFAULT_PORTFOLIO_DATA.about,
             ...(res.data.about || {}),
@@ -115,6 +240,12 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           testimonials: res.data.testimonials || [],
           contact: res.data.contact || DEFAULT_PORTFOLIO_DATA.contact,
         });
+        saveLocalTerminalPrefs({
+          theme: normalizedConfig.theme,
+          dock: normalizedConfig.dock,
+          topBar: normalizedConfig.topBar,
+          activeWallpaperId: normalizedConfig.activeWallpaperId,
+        });
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load portfolio data.');
@@ -124,29 +255,47 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, []);
 
   useEffect(() => {
-    reloadPortfolio();
+    void reloadPortfolio();
   }, [reloadPortfolio]);
 
-  const activeTheme: TerminalTheme = useMemo(
-    () => localThemeOverride || data.config.theme,
-    [localThemeOverride, data.config.theme]
-  );
+  // Cross-tab sync: when /admin/appearance or top-bar Theme menu updates in another tab, reflect immediately
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== 'terminal_portfolio_local_prefs_v1') return;
+      const prefs = loadLocalTerminalPrefs();
+      setData((prev) => ({
+        ...prev,
+        config: normalizeConfig({
+          ...prev.config,
+          theme: prefs.theme || prev.config.theme,
+          dock: prefs.dock || prev.config.dock,
+          topBar: prefs.topBar || prev.config.topBar,
+          activeWallpaperId: prefs.activeWallpaperId || prev.config.activeWallpaperId,
+        }),
+      }));
+    };
+
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
+  const activeTheme: TerminalTheme = useMemo(() => data.config.theme, [data.config.theme]);
 
   const activeDock: DockConfig = useMemo(
-    () => ({ ...DEFAULT_DOCK_CONFIG, ...(localDockOverride || data.config.dock) }),
-    [localDockOverride, data.config.dock]
+    () => ({ ...DEFAULT_DOCK_CONFIG, ...data.config.dock }),
+    [data.config.dock]
   );
 
   const activeTopBar: TopBarConfig = useMemo(
-    () => ({ ...DEFAULT_TOPBAR_CONFIG, ...(localTopBarOverride || data.config.topBar) }),
-    [localTopBarOverride, data.config.topBar]
+    () => ({ ...DEFAULT_TOPBAR_CONFIG, ...data.config.topBar }),
+    [data.config.topBar]
   );
 
   const activeWallpaperId = useMemo(() => {
-    const candidate = localWallpaperOverride || data.config.activeWallpaperId;
+    const candidate = data.config.activeWallpaperId;
     const exists = data.config.wallpapers.some((w) => w.id === candidate);
     return exists ? candidate : data.config.wallpapers[0]?.id || 'preset-aurora';
-  }, [localWallpaperOverride, data.config.activeWallpaperId, data.config.wallpapers]);
+  }, [data.config.activeWallpaperId, data.config.wallpapers]);
 
   const activeWallpaper = useMemo(() => {
     return (
@@ -175,51 +324,118 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const updateLocalTheme = useCallback(
     (patch: Partial<TerminalTheme>) => {
-      const next: TerminalTheme = { ...activeTheme, ...patch };
-      setLocalThemeOverride(next);
-      saveLocalTerminalPrefs({ theme: next });
+      setData((prev) => {
+        const nextTheme: TerminalTheme = { ...prev.config.theme, ...patch };
+        saveLocalTerminalPrefs({ theme: nextTheme });
+        persistAppearancePatch({ theme: nextTheme }, false);
+        return {
+          ...prev,
+          config: { ...prev.config, theme: nextTheme },
+        };
+      });
     },
-    [activeTheme]
+    [persistAppearancePatch]
   );
 
   const updateLocalDock = useCallback(
     (patch: Partial<DockConfig>) => {
-      const next: DockConfig = { ...activeDock, ...patch };
-      setLocalDockOverride(next);
-      saveLocalTerminalPrefs({ dock: next });
+      setData((prev) => {
+        const nextDock: DockConfig = { ...DEFAULT_DOCK_CONFIG, ...prev.config.dock, ...patch };
+        saveLocalTerminalPrefs({ dock: nextDock });
+        persistAppearancePatch({ dock: nextDock }, true);
+        return {
+          ...prev,
+          config: { ...prev.config, dock: nextDock },
+        };
+      });
     },
-    [activeDock]
+    [persistAppearancePatch]
   );
 
   const updateLocalTopBar = useCallback(
     (patch: Partial<TopBarConfig>) => {
-      const next: TopBarConfig = { ...activeTopBar, ...patch };
-      setLocalTopBarOverride(next);
-      saveLocalTerminalPrefs({ topBar: next });
+      setData((prev) => {
+        const nextTopBar: TopBarConfig = {
+          ...DEFAULT_TOPBAR_CONFIG,
+          ...prev.config.topBar,
+          ...patch,
+        };
+        saveLocalTerminalPrefs({ topBar: nextTopBar });
+        persistAppearancePatch({ topBar: nextTopBar }, false);
+        return {
+          ...prev,
+          config: { ...prev.config, topBar: nextTopBar },
+        };
+      });
     },
-    [activeTopBar]
+    [persistAppearancePatch]
   );
 
-  const setLocalWallpaper = useCallback((wallpaperId: string) => {
-    setLocalWallpaperOverride(wallpaperId);
-    saveLocalTerminalPrefs({ activeWallpaperId: wallpaperId });
-  }, []);
+  const setLocalWallpaper = useCallback(
+    (wallpaperId: string) => {
+      setData((prev) => {
+        if (!prev.config.wallpapers.some((w) => w.id === wallpaperId)) {
+          return prev;
+        }
+        saveLocalTerminalPrefs({ activeWallpaperId: wallpaperId });
+        persistAppearancePatch({ activeWallpaperId: wallpaperId }, true);
+        return {
+          ...prev,
+          config: { ...prev.config, activeWallpaperId: wallpaperId },
+        };
+      });
+    },
+    [persistAppearancePatch]
+  );
 
   const resetLocalTheme = useCallback(() => {
-    clearLocalTerminalPrefs();
-    setLocalThemeOverride(null);
-    setLocalDockOverride(null);
-    setLocalTopBarOverride(null);
-    setLocalWallpaperOverride(null);
-  }, []);
+    const defaultTheme = { ...DEFAULT_PORTFOLIO_DATA.config.theme };
+    const defaultDock = { ...DEFAULT_DOCK_CONFIG };
+    const defaultTopBar = { ...DEFAULT_TOPBAR_CONFIG };
+    const defaultWallpaperId =
+      data.config.wallpapers.find((w) => w.id === 'preset-aurora')?.id ||
+      data.config.wallpapers[0]?.id ||
+      'preset-aurora';
+
+    saveLocalTerminalPrefs({
+      theme: defaultTheme,
+      dock: defaultDock,
+      topBar: defaultTopBar,
+      activeWallpaperId: defaultWallpaperId,
+    });
+
+    setData((prev) => ({
+      ...prev,
+      config: {
+        ...prev.config,
+        theme: defaultTheme,
+        dock: defaultDock,
+        topBar: defaultTopBar,
+        activeWallpaperId: defaultWallpaperId,
+      },
+    }));
+
+    persistAppearancePatch(
+      {
+        theme: defaultTheme,
+        dock: defaultDock,
+        topBar: defaultTopBar,
+        activeWallpaperId: defaultWallpaperId,
+      },
+      true
+    );
+  }, [data.config.wallpapers, persistAppearancePatch]);
 
   const syncConfigFromAdmin = useCallback((newConfig: SiteConfig) => {
+    if (persistTimerRef.current !== null) {
+      window.clearTimeout(persistTimerRef.current);
+      persistTimerRef.current = null;
+    }
+    pendingPatchRef.current = {};
+    persistSeqRef.current += 1;
+
     const normalized = normalizeConfig(newConfig);
     setData((prev) => ({ ...prev, config: normalized }));
-    setLocalThemeOverride(normalized.theme);
-    setLocalDockOverride(normalized.dock);
-    setLocalTopBarOverride(normalized.topBar);
-    setLocalWallpaperOverride(normalized.activeWallpaperId);
     saveLocalTerminalPrefs({
       theme: normalized.theme,
       dock: normalized.dock,
@@ -233,6 +449,8 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       value={{
         data,
         isLoading,
+        isSyncingAppearance,
+        appearanceSyncError,
         error,
         activeTheme,
         activeDock,

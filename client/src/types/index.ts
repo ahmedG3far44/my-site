@@ -5,6 +5,7 @@ export type SectionId =
   | 'skills'
   | 'education'
   | 'testimonials'
+  | 'quote'
   | 'contact';
 
 export interface WallpaperItem {
@@ -14,6 +15,7 @@ export interface WallpaperItem {
   isPreset: boolean;
   publicId?: string;
   mediaType?: 'image' | 'video';
+  sizeBytes?: number;
 }
 
 export interface TerminalTheme {
@@ -32,6 +34,7 @@ export interface VisibleSections {
   skills: boolean;
   education: boolean;
   testimonials: boolean;
+  quote: boolean;
   contact: boolean;
 }
 
@@ -296,4 +299,367 @@ export interface LocalTerminalPrefs {
   activeWallpaperId?: string;
   lastSection?: SectionId;
   windowWidthVw?: number;
+}
+
+// ============================================================================
+// Regional Pricing & Quotation Engine Types
+// ============================================================================
+
+export type RoundingMode = 'nearest' | 'ceil' | 'floor';
+export type CountryRegion = 'egypt' | 'gcc' | 'other';
+export type QuotationStatus = 'pending' | 'under_review' | 'approved' | 'rejected';
+export type DeliveryStage =
+  | 'submitted'
+  | 'under_review'
+  | 'approved'
+  | 'in_progress'
+  | 'testing_qa'
+  | 'delivered'
+  | 'rejected';
+
+export interface PricingCatalogItem {
+  id: string;
+  name: string;
+  description: string;
+  estimatedHours: number;
+  priceUsd?: number;
+  category?: string;
+  enabled: boolean;
+}
+
+export interface PublicPricingCatalogItem {
+  id: string;
+  name: string;
+  description: string;
+  estimatedHours: number;
+  priceUsd: number;
+  category?: string;
+  enabled: boolean;
+}
+
+export interface PricingUpdatedBy {
+  adminId: string;
+  name: string;
+  email: string;
+}
+
+export interface PublicPricingSettings {
+  baseHourlyRateUsd: number;
+  baseCurrency: 'USD';
+  productiveHoursPerDay: number;
+  workingDaysPerWeek: number;
+  updatedAt: string;
+}
+
+export interface AdminPricingSettings extends PublicPricingSettings {
+  pricingSettingsUpdatedAt: string;
+  lastUpdatedBy: PricingUpdatedBy;
+  defaults: {
+    baseHourlyRateUsd: number;
+    baseCurrency: 'USD';
+    productiveHoursPerDay: number;
+    workingDaysPerWeek: number;
+  };
+}
+
+export interface PricingSnapshot {
+  hourlyRateUsd: number;
+  baseCurrency: 'USD';
+  productiveHoursPerDay: number;
+  workingDaysPerWeek: number;
+}
+
+export interface EffortEstimate {
+  baseHours: number;
+  featuresHours: number;
+  integrationsHours: number;
+  coreHours: number;
+  complexityAdjustmentHours: number;
+  scaleAdjustmentHours: number;
+  extraServicesHours: number;
+  totalEstimatedHours: number;
+  estimatedWorkingDays: number;
+  estimatedWeeks: number;
+}
+
+export interface PricingMultiplierTier {
+  id: string;
+  name: string;
+  description: string;
+  multiplierPercent: number;
+  enabled: boolean;
+}
+
+export interface CurrencyRule {
+  code: string;
+  name: string;
+  symbol: string;
+  enabled: boolean;
+  decimals: number;
+  roundToNearest: number;
+  roundingMode: RoundingMode;
+}
+
+export interface SupportedCountry {
+  code: string;
+  name: string;
+  region: CountryRegion;
+  currencyCode: string;
+  enabled: boolean;
+}
+
+export interface PublicCountryOption {
+  code: string;
+  name: string;
+  region: CountryRegion;
+  currencyCode: string;
+  currencySymbol: string;
+  currencyName: string;
+  fallbackToUsd: boolean;
+  regionalDiscountEligible: boolean;
+}
+
+export interface PublicPricingCatalog {
+  baseCurrency: 'USD';
+  pricingSettings: PublicPricingSettings;
+  regionalDiscountEnabled: boolean;
+  egyptDiscountPercent: number;
+  disclaimerText: string;
+  projectTypes: PublicPricingCatalogItem[];
+  features: PublicPricingCatalogItem[];
+  integrations: PublicPricingCatalogItem[];
+  complexityLevels: PricingMultiplierTier[];
+  scaleLevels: PricingMultiplierTier[];
+  extraServices: PublicPricingCatalogItem[];
+  countries: PublicCountryOption[];
+  currencies: CurrencyRule[];
+  exchangeRateStatus: {
+    available: boolean;
+    provider: string;
+    fetchedAt: string | null;
+    isStale: boolean;
+    staleWarning: string;
+  };
+}
+
+export interface PricingConfigData {
+  _id?: string;
+  singletonKey?: 'global';
+  baseHourlyRateUsd: number;
+  baseCurrency: 'USD';
+  productiveHoursPerDay: number;
+  workingDaysPerWeek: number;
+  pricingSettingsUpdatedAt?: string;
+  lastUpdatedBy?: PricingUpdatedBy;
+  egyptDiscountPercent: number;
+  regionalDiscountEnabled: boolean;
+  cacheDurationHours: number;
+  disclaimerText: string;
+  projectTypes: PricingCatalogItem[];
+  features: PricingCatalogItem[];
+  integrations: PricingCatalogItem[];
+  complexityLevels: PricingMultiplierTier[];
+  scaleLevels: PricingMultiplierTier[];
+  extraServices: PricingCatalogItem[];
+  currencies: CurrencyRule[];
+  countries: SupportedCountry[];
+  updatedAt?: string;
+}
+
+export interface ExchangeRateAdminStatus {
+  provider: string;
+  hasApiKeyConfigured: boolean;
+  hasCachedRates: boolean;
+  fetchedAt: string | null;
+  providerUpdatedAt: string;
+  cacheExpiresAt: string | null;
+  isStale: boolean;
+  staleWarning: string;
+  lastError: string;
+  rates: Record<string, number>;
+}
+
+export interface CalculatedLineItem {
+  id: string;
+  name: string;
+  estimatedHours?: number;
+  priceUsd: number;
+}
+
+export interface CalculatedTier {
+  id: string;
+  name: string;
+  multiplierPercent: number;
+  adjustmentHours?: number;
+  adjustmentUsd: number;
+}
+
+export interface CalculatedQuotationResult {
+  pricingSnapshot: PricingSnapshot;
+  effortEstimate: EffortEstimate;
+  country: {
+    code: string;
+    name: string;
+    region: CountryRegion;
+  };
+  currency: {
+    code: string;
+    name: string;
+    symbol: string;
+    decimals: number;
+    roundToNearest: number;
+    roundingMode: RoundingMode;
+    fallbackToUsd: boolean;
+  };
+  selections: {
+    projectType: CalculatedLineItem;
+    features: CalculatedLineItem[];
+    integrations: CalculatedLineItem[];
+    complexity: CalculatedTier;
+    scale: CalculatedTier;
+    extraServices: CalculatedLineItem[];
+  };
+  usdBreakdown: {
+    basePriceUsd: number;
+    featuresUsd: number;
+    integrationsUsd: number;
+    coreSubtotalUsd: number;
+    complexityAdjustmentUsd: number;
+    scaleAdjustmentUsd: number;
+    extraServicesUsd: number;
+    subtotalUsd: number;
+  };
+  conversion: {
+    exchangeRate: number;
+    exchangeRateTimestamp: string;
+    exchangeRateProvider: string;
+    isStaleRate: boolean;
+    staleRateWarning: string;
+    convertedPrice: number;
+    regionalDiscountApplied: boolean;
+    regionalDiscountPercent: number;
+    regionalDiscountAmount: number;
+    priceAfterDiscount: number;
+    finalPrice: number;
+    roundingDelta: number;
+  };
+  disclaimerText: string;
+}
+
+export interface QuotationItem {
+  _id: string;
+  referenceCode: string;
+  clientName: string;
+  clientEmail: string;
+  clientPhone: string;
+  company: string;
+  projectNotes: string;
+  preferredTimeline: string;
+  countryCode: string;
+  countryName: string;
+  region: CountryRegion;
+  currencyCode: string;
+  currencySymbol: string;
+  currencyFallbackToUsd: boolean;
+  projectType: CalculatedLineItem;
+  features: CalculatedLineItem[];
+  integrations: CalculatedLineItem[];
+  complexity: CalculatedTier;
+  scale: CalculatedTier;
+  extraServices: CalculatedLineItem[];
+  pricingSnapshot?: PricingSnapshot;
+  effortEstimate?: EffortEstimate;
+  usdBreakdown: {
+    basePriceUsd: number;
+    featuresUsd: number;
+    integrationsUsd: number;
+    coreSubtotalUsd: number;
+    complexityAdjustmentUsd: number;
+    scaleAdjustmentUsd: number;
+    extraServicesUsd: number;
+    subtotalUsd: number;
+  };
+  conversion: {
+    exchangeRate: number;
+    exchangeRateTimestamp: string;
+    exchangeRateProvider: string;
+    isStaleRate: boolean;
+    staleRateWarning: string;
+    convertedPrice: number;
+    regionalDiscountApplied: boolean;
+    regionalDiscountPercent: number;
+    regionalDiscountAmount: number;
+    priceAfterDiscount: number;
+    finalPrice: number;
+    roundingRule: {
+      decimals: number;
+      roundToNearest: number;
+      roundingMode: RoundingMode;
+    };
+  };
+  disclaimerAcknowledged: boolean;
+  status: QuotationStatus;
+  deliveryStage?: DeliveryStage;
+  deliveryProgressPercent?: number;
+  deliveryStartDate?: string | null;
+  expectedDeliveryDate?: string | null;
+  clientStatusNote?: string;
+  adminNotes: string;
+  approvedFinalPrice?: number | null;
+  reviewedAt?: string | null;
+  reviewedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TrackedOrderItem {
+  id: string;
+  name: string;
+  estimatedHours: number;
+  price: number;
+}
+
+export interface TrackedOrderMultiplier {
+  id: string;
+  name: string;
+  multiplierPercent: number;
+  price: number;
+}
+
+export interface TrackedProjectResult {
+  referenceCode: string;
+  clientName: string;
+  company: string;
+  preferredTimeline: string;
+  projectNotes: string;
+  status: QuotationStatus;
+  deliveryStage: DeliveryStage;
+  deliveryProgressPercent: number;
+  clientStatusNote: string;
+  countryName: string;
+  currencyCode: string;
+  currencySymbol: string;
+  decimals: number;
+  finalPrice: number;
+  priceApprovedOverride: boolean;
+  orderItems: {
+    projectType: TrackedOrderItem;
+    features: TrackedOrderItem[];
+    integrations: TrackedOrderItem[];
+    complexity: TrackedOrderMultiplier;
+    scale: TrackedOrderMultiplier;
+    extraServices: TrackedOrderItem[];
+  };
+  timeline: {
+    submittedAt: string;
+    updatedAt: string;
+    deliveryStartDate: string | null;
+    expectedDeliveryDate: string | null;
+    totalEstimatedHours: number;
+    expectedDurationDays: number;
+    expectedDurationWeeks: number;
+    daysLeft: number | null;
+    isOverdue: boolean;
+    countdownLabel: string;
+  };
 }

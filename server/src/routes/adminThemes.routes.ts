@@ -6,6 +6,25 @@ import { adminThemeSchema } from '../schemas/validation';
 
 const router = Router();
 
+// GET /api/admin-themes/active — Public read-only active admin theme colors (used for auth check / login screens)
+router.get('/active', async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const activeTheme =
+      (await AdminTheme.findOne({ isActive: true }).select('name colors isActive isPreset')) ||
+      (await AdminTheme.findOne().sort({ isPreset: -1, createdAt: 1 }).select('name colors isActive isPreset'));
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      success: true,
+      data: {
+        activeTheme: activeTheme || null,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // GET /api/admin-themes — List all admin themes (stored in MongoDB)
 router.get(
   '/',

@@ -19,6 +19,9 @@ import { ContactManager } from './components/admin/ContactManager';
 import { AppearanceManager } from './components/admin/AppearanceManager';
 import { AdminThemesManager } from './components/admin/AdminThemesManager';
 import { SeoManager } from './components/admin/SeoManager';
+import { PricingManager } from './components/admin/PricingManager';
+import { PricingSettingsManager } from './components/admin/PricingSettingsManager';
+import { QuotationsManager } from './components/admin/QuotationsManager';
 
 export const App: React.FC = () => {
   return (
@@ -40,6 +43,9 @@ export const App: React.FC = () => {
                   <Route path="skills" element={<SkillsManager />} />
                   <Route path="education" element={<EducationManager />} />
                   <Route path="testimonials" element={<TestimonialsManager />} />
+                  <Route path="pricing" element={<PricingManager />} />
+                  <Route path="settings/pricing" element={<PricingSettingsManager />} />
+                  <Route path="quotations" element={<QuotationsManager />} />
                   <Route path="contact" element={<ContactManager />} />
                   <Route path="appearance" element={<AppearanceManager />} />
                   <Route path="themes" element={<AdminThemesManager />} />

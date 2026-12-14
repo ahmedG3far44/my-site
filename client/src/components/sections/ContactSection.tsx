@@ -114,10 +114,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ contact }) => {
     <div className="space-y-5">
       {/* Section Header */}
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-white/10 pb-3.5">
-        <div>
-          <p className="font-mono text-xs terminal-accent-text">// DIRECT_CHANNEL</p>
-          <h2 className="mt-0.5 text-xl font-bold sm:text-2xl">Get in Touch</h2>
-        </div>
+        <h2 className="text-xl font-bold sm:text-2xl">Get in Touch</h2>
         {contact.responseTime && (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-[11px] opacity-80">
             <Clock className="h-3.5 w-3.5 terminal-accent-text" />
@@ -192,7 +189,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ contact }) => {
           {visibleSocials.length > 0 && (
             <Card variant="terminal" padding="md" className="flex-1 space-y-3">
               <p className="font-mono text-[11px] tracking-wider uppercase opacity-60">
-                // SOCIAL_PROFILES
+                Social Profiles
               </p>
               <div className="space-y-2">
                 {visibleSocials.map((s, idx) => (

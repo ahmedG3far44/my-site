@@ -80,7 +80,7 @@ export function errorHandler(
 
   const errObj =
     typeof err === 'object' && err !== null
-      ? (err as { message?: string; http_code?: number })
+      ? (err as { message?: string; http_code?: number; code?: string })
       : null;
 
   const statusCode =
@@ -95,7 +95,9 @@ export function errorHandler(
 
   res.status(statusCode).json({
     success: false,
-    code: statusCode === 500 ? 'INTERNAL_SERVER_ERROR' : 'UPLOAD_OR_REQUEST_ERROR',
+    code:
+      errObj?.code ||
+      (statusCode === 500 ? 'INTERNAL_SERVER_ERROR' : 'UPLOAD_OR_REQUEST_ERROR'),
     message,
   });
 }

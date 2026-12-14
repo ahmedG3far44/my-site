@@ -20,6 +20,8 @@ export const env = {
   CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME || '',
   CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY || '',
   CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET || '',
+  EXCHANGE_RATE_API_KEY: process.env.EXCHANGE_RATE_API_KEY || '',
+  EXCHANGE_RATE_API_URL: process.env.EXCHANGE_RATE_API_URL || '',
 };
 
 export const isCloudinaryConfigured = Boolean(

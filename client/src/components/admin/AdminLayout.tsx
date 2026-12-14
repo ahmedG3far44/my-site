@@ -8,6 +8,8 @@ import {
   Cpu,
   GraduationCap,
   MessageSquareQuote,
+  BadgeDollarSign,
+  FileSpreadsheet,
   Mail,
   Palette,
   SwatchBook,
@@ -17,6 +19,7 @@ import {
   Terminal,
   Menu,
   X,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../ui';
@@ -29,7 +32,13 @@ const NAV_ITEMS = [
   { to: '/admin/skills', label: 'Skills', icon: Cpu },
   { to: '/admin/education', label: 'Education', icon: GraduationCap },
   { to: '/admin/testimonials', label: 'Testimonials', icon: MessageSquareQuote },
+  { to: '/admin/pricing', label: 'Pricing Engine', icon: BadgeDollarSign },
+  { to: '/admin/quotations', label: 'Quotations', icon: FileSpreadsheet },
   { to: '/admin/contact', label: 'Contact & Inbox', icon: Mail },
+];
+
+const SETTINGS_NAV_ITEMS = [
+  { to: '/admin/settings/pricing', label: 'Pricing Configuration', icon: SlidersHorizontal },
   { to: '/admin/appearance', label: 'Portfolio Style', icon: Palette },
   { to: '/admin/themes', label: 'Themes', icon: SwatchBook },
   { to: '/admin/seo', label: 'SEO & Meta', icon: Globe },
@@ -79,6 +88,28 @@ export const AdminLayout: React.FC = () => {
             key={to}
             to={to}
             end={end}
+            onClick={() => setSidebarOpen(false)}
+            className={({ isActive }) =>
+              `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+                isActive ? 'admin-nav-link-active' : 'admin-nav-link'
+              }`
+            }
+          >
+            <Icon className="h-4 w-4 shrink-0" />
+            <span>{label}</span>
+          </NavLink>
+        ))}
+
+        <div className="pt-4 pb-1 px-3">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+            Settings
+          </p>
+        </div>
+
+        {SETTINGS_NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
             onClick={() => setSidebarOpen(false)}
             className={({ isActive }) =>
               `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${

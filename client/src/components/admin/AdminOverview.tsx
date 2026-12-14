@@ -6,6 +6,8 @@ import {
   Cpu,
   GraduationCap,
   MessageSquareQuote,
+  Calculator,
+  FileSpreadsheet,
   Mail,
   Palette,
   SwatchBook,
@@ -34,6 +36,8 @@ export const AdminOverview: React.FC = () => {
   const { data, syncConfigFromAdmin } = usePortfolio();
   const [unreadCount, setUnreadCount] = useState(0);
   const [totalMessages, setTotalMessages] = useState(0);
+  const [pendingQuotes, setPendingQuotes] = useState(0);
+  const [totalQuotes, setTotalQuotes] = useState(0);
   const [isUpdating, setIsUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -45,6 +49,19 @@ export const AdminOverview: React.FC = () => {
         const list = res.data || [];
         setTotalMessages(list.length);
         setUnreadCount(list.filter((m) => !m.read).length);
+      })
+      .catch(() => {
+        // Ignore non-critical stat error
+      });
+
+    api
+      .get<{
+        success: boolean;
+        counts?: { total: number; pending: number };
+      }>('/quotations')
+      .then((res) => {
+        setTotalQuotes(res.counts?.total ?? 0);
+        setPendingQuotes(res.counts?.pending ?? 0);
       })
       .catch(() => {
         // Ignore non-critical stat error
@@ -76,7 +93,6 @@ export const AdminOverview: React.FC = () => {
     }
   };
 
-  const featuredProjectsCount = data.projects.filter((p) => p.featured).length;
   const totalSkillsCount = data.skills.reduce((acc, group) => acc + group.skills.length, 0);
   const visibleMap = data.config.visibleSections;
 
@@ -91,6 +107,7 @@ export const AdminOverview: React.FC = () => {
       command: './testimonials',
       icon: MessageSquareQuote,
     },
+    { key: 'quote' as const, name: 'Quote Estimator', command: './quote', icon: Calculator },
     { key: 'contact' as const, name: 'Contact', command: './contact', icon: Mail },
   ];
 
@@ -100,10 +117,7 @@ export const AdminOverview: React.FC = () => {
     {
       label: 'Projects',
       value: data.projects.length,
-      subtitle:
-        featuredProjectsCount > 0
-          ? `${featuredProjectsCount} featured showcase ${featuredProjectsCount === 1 ? 'item' : 'items'}`
-          : 'Portfolio case studies & demos',
+      subtitle: 'Portfolio case studies & demos',
       badgeText: visibleMap.projects ? 'Visible' : 'Hidden',
       badgeTone: visibleMap.projects ? 'primary' : 'muted',
       to: '/admin/projects',
@@ -149,6 +163,16 @@ export const AdminOverview: React.FC = () => {
       to: '/admin/testimonials',
       actionLabel: 'Manage feedback',
       icon: MessageSquareQuote,
+    },
+    {
+      label: 'Quotations',
+      value: pendingQuotes,
+      subtitle: `${totalQuotes} total ${totalQuotes === 1 ? 'quote' : 'quotes'} · regional USD engine`,
+      badgeText: pendingQuotes > 0 ? `${pendingQuotes} Pending` : 'All reviewed',
+      badgeTone: pendingQuotes > 0 ? 'danger' : 'success',
+      to: '/admin/quotations',
+      actionLabel: 'Review quotations',
+      icon: FileSpreadsheet,
     },
     {
       label: 'Unread Messages',

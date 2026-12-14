@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { Lock, Terminal, ArrowLeft, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../services/api';
-import { Button, Card, ErrorMessage, Input } from '../../components/ui';
+import { Button, Card, ErrorMessage, Input, LoadingSpinner } from '../../components/ui';
 
 const loginSchema = z.object({
   email: z.string().trim().email('Please enter a valid admin email'),
@@ -12,7 +12,7 @@ const loginSchema = z.object({
 });
 
 export const AdminLoginPage: React.FC = () => {
-  const { isAuthenticated, login } = useAuth();
+  const { isAuthenticated, isLoading, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from || '/admin';
@@ -22,6 +22,10 @@ export const AdminLoginPage: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  if (isLoading) {
+    return <LoadingSpinner fullScreen variant="admin" label="Verifying JWT session..." />;
+  }
 
   if (isAuthenticated) {
     return <Navigate to={from} replace />;
@@ -63,8 +67,14 @@ export const AdminLoginPage: React.FC = () => {
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-slate-950 px-4 py-12">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(56,189,248,0.14),_transparent_55%)]" />
+    <div className="admin-shell relative flex min-h-screen items-center justify-center bg-slate-950 px-4 py-12">
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(circle at top, color-mix(in srgb, var(--admin-primary) 16%, transparent), transparent 55%)',
+        }}
+      />
 
       <div className="relative z-10 w-full max-w-md space-y-5">
         <div className="flex flex-col items-center text-center">

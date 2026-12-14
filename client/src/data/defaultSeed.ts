@@ -150,6 +150,7 @@ export const DEFAULT_PORTFOLIO_DATA: PortfolioBundle = {
       skills: true,
       education: true,
       testimonials: true,
+      quote: true,
       contact: true,
     },
     theme: {

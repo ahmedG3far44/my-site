@@ -12,6 +12,7 @@ import { ProjectsSection } from '../sections/ProjectsSection';
 import { SkillsSection } from '../sections/SkillsSection';
 import { EducationSection } from '../sections/EducationSection';
 import { TestimonialsSection } from '../sections/TestimonialsSection';
+import { QuoteSection } from '../sections/QuoteSection';
 import { ContactSection } from '../sections/ContactSection';
 
 interface TerminalWindowProps {
@@ -435,25 +436,27 @@ export const TerminalWindow: React.FC<TerminalWindowProps> = ({
   const windowTransition = isInteracting
     ? 'none'
     : isClosed
-      ? 'transform 340ms cubic-bezier(0.4, 0, 0.2, 1), opacity 240ms ease-in, filter 260ms ease-in'
-      : 'transform 440ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease-out, filter 320ms ease-out';
+      ? 'transform 360ms cubic-bezier(0.4, 0, 0.2, 1), opacity 250ms cubic-bezier(0.4, 0, 1, 1), filter 280ms ease-in, visibility 0ms linear 360ms'
+      : 'transform 460ms cubic-bezier(0.16, 1, 0.3, 1), opacity 300ms cubic-bezier(0, 0, 0.2, 1), filter 320ms ease-out, visibility 0ms linear 0ms';
 
   return (
     <section
       aria-label="Interactive Terminal Portfolio"
       aria-hidden={minimized}
-      className={`terminal-surface relative flex h-[76vh] max-h-[calc(100vh-9.5rem)] min-h-[460px] w-full flex-col overflow-hidden will-change-transform md:w-[var(--term-width)] md:min-w-[60vw] md:max-w-[90vw] ${
+      className={`terminal-surface relative flex h-[76vh] max-h-[calc(100vh-9.5rem)] min-h-[460px] w-full flex-col overflow-hidden md:w-[var(--term-width)] md:min-w-[60vw] md:max-w-[90vw] ${
         isResizing ? 'ring-2 ring-[var(--terminal-accent)]/60' : ''
       } ${isClosed ? 'pointer-events-none select-none' : ''}`}
       style={
         {
           '--term-width': `${widthVw}vw`,
+          willChange: 'transform, opacity, filter',
           transformOrigin: dockTransformOrigin[activeDock.position],
           transform: isClosed
             ? closedTransform
             : `translate3d(${offset.x}px, ${offset.y}px, 0) scale(1, 1)`,
           opacity: isClosed ? 0 : 1,
           filter: isClosed ? 'blur(6px)' : 'blur(0px)',
+          visibility: isClosed ? 'hidden' : 'visible',
           transition: windowTransition,
         } as React.CSSProperties
       }
@@ -585,6 +588,10 @@ export const TerminalWindow: React.FC<TerminalWindowProps> = ({
               type="button"
               onClick={() => {
                 setFeedback(null);
+                if (sec.id === activeSection) {
+                  onMinimize();
+                  return;
+                }
                 onSelectSection(sec.id);
               }}
               className={`rounded-md px-2 py-0.5 text-[11px] transition ${
@@ -637,6 +644,7 @@ export const TerminalWindow: React.FC<TerminalWindowProps> = ({
         {activeSection === 'testimonials' && (
           <TestimonialsSection testimonials={data.testimonials} />
         )}
+        {activeSection === 'quote' && <QuoteSection />}
         {activeSection === 'contact' && <ContactSection contact={data.contact} />}
       </div>
 

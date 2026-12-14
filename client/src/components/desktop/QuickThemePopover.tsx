@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Palette, RotateCcw, X, Image as ImageIcon, LayoutGrid } from 'lucide-react';
+import { Palette, RotateCcw, X, Image as ImageIcon, LayoutGrid, Check } from 'lucide-react';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { DOCK_STYLE_PRESETS, THEME_PRESETS } from '../../data/defaultSeed';
 import { isVideoMediaUrl } from '../../utils/mediaValidation';
@@ -16,6 +16,8 @@ export const QuickThemePopover: React.FC<QuickThemePopoverProps> = ({ isOpen, on
     activeTheme,
     activeDock,
     activeWallpaperId,
+    isSyncingAppearance,
+    appearanceSyncError,
     updateLocalTheme,
     updateLocalDock,
     setLocalWallpaper,
@@ -27,21 +29,28 @@ export const QuickThemePopover: React.FC<QuickThemePopoverProps> = ({ isOpen, on
   if (!isOpen) return null;
 
   return (
-    <div className="fixed top-14 right-3 z-40 w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-white/15 bg-slate-950/92 p-4 text-slate-100 shadow-2xl backdrop-blur-xl">
+    <div className="terminal-surface fixed top-14 right-3 z-40 w-80 max-w-[calc(100vw-1.5rem)] p-4 transition-all duration-200">
       <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
         <div className="flex items-center gap-2 text-xs font-semibold">
-          <Palette className="h-4 w-4 text-sky-400" />
+          <Palette className="h-4 w-4 terminal-accent-text" />
           <span>Desktop Personalizer</span>
-          <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
-            saved
+          <span
+            className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
+              appearanceSyncError
+                ? 'bg-rose-500/20 text-rose-300'
+                : 'bg-white/10 opacity-80'
+            }`}
+            title={appearanceSyncError || 'Synced with /admin/appearance'}
+          >
+            {isSyncingAppearance ? 'syncing...' : appearanceSyncError ? 'error' : 'synced'}
           </span>
         </div>
         <div className="flex items-center gap-1">
           <button
             type="button"
-            title="Reset local overrides"
+            title="Reset theme, dock & wallpaper to defaults"
             onClick={resetLocalTheme}
-            className="rounded-md p-1 text-slate-400 transition hover:bg-white/10 hover:text-white"
+            className="rounded-md p-1 opacity-70 transition hover:bg-white/10 hover:opacity-100"
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
@@ -49,7 +58,7 @@ export const QuickThemePopover: React.FC<QuickThemePopoverProps> = ({ isOpen, on
             type="button"
             onClick={onClose}
             aria-label="Close theme switcher"
-            className="rounded-md p-1 text-slate-400 transition hover:bg-white/10 hover:text-white"
+            className="rounded-md p-1 opacity-70 transition hover:bg-white/10 hover:opacity-100"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -57,12 +66,14 @@ export const QuickThemePopover: React.FC<QuickThemePopoverProps> = ({ isOpen, on
       </div>
 
       {/* Tabs */}
-      <div className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-white/[0.05] p-1 text-[11px]">
+      <div className="mt-3 grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-white/[0.05] p-1 text-[11px]">
         <button
           type="button"
           onClick={() => setTab('theme')}
-          className={`flex items-center justify-center gap-1 rounded-lg py-1.5 font-medium transition ${
-            tab === 'theme' ? 'bg-sky-500 text-slate-950' : 'text-slate-300 hover:text-white'
+          className={`flex items-center justify-center gap-1 rounded-lg py-1.5 font-semibold transition ${
+            tab === 'theme'
+              ? 'terminal-accent-bg text-slate-950'
+              : 'opacity-75 hover:bg-white/[0.06] hover:opacity-100'
           }`}
         >
           <Palette className="h-3 w-3" />
@@ -71,8 +82,10 @@ export const QuickThemePopover: React.FC<QuickThemePopoverProps> = ({ isOpen, on
         <button
           type="button"
           onClick={() => setTab('dock')}
-          className={`flex items-center justify-center gap-1 rounded-lg py-1.5 font-medium transition ${
-            tab === 'dock' ? 'bg-sky-500 text-slate-950' : 'text-slate-300 hover:text-white'
+          className={`flex items-center justify-center gap-1 rounded-lg py-1.5 font-semibold transition ${
+            tab === 'dock'
+              ? 'terminal-accent-bg text-slate-950'
+              : 'opacity-75 hover:bg-white/[0.06] hover:opacity-100'
           }`}
         >
           <LayoutGrid className="h-3 w-3" />
@@ -81,8 +94,10 @@ export const QuickThemePopover: React.FC<QuickThemePopoverProps> = ({ isOpen, on
         <button
           type="button"
           onClick={() => setTab('wallpaper')}
-          className={`flex items-center justify-center gap-1 rounded-lg py-1.5 font-medium transition ${
-            tab === 'wallpaper' ? 'bg-sky-500 text-slate-950' : 'text-slate-300 hover:text-white'
+          className={`flex items-center justify-center gap-1 rounded-lg py-1.5 font-semibold transition ${
+            tab === 'wallpaper'
+              ? 'terminal-accent-bg text-slate-950'
+              : 'opacity-75 hover:bg-white/[0.06] hover:opacity-100'
           }`}
         >
           <ImageIcon className="h-3 w-3" />
@@ -111,7 +126,7 @@ export const QuickThemePopover: React.FC<QuickThemePopoverProps> = ({ isOpen, on
           </div>
 
           <div className="grid grid-cols-3 gap-2">
-            <label className="space-y-1 text-[11px] text-slate-400">
+            <label className="space-y-1 text-[11px] opacity-75">
               <span>Background</span>
               <input
                 type="color"
@@ -120,7 +135,7 @@ export const QuickThemePopover: React.FC<QuickThemePopoverProps> = ({ isOpen, on
                 className="h-8 w-full cursor-pointer rounded-md border border-white/15 bg-transparent"
               />
             </label>
-            <label className="space-y-1 text-[11px] text-slate-400">
+            <label className="space-y-1 text-[11px] opacity-75">
               <span>Accent</span>
               <input
                 type="color"
@@ -129,7 +144,7 @@ export const QuickThemePopover: React.FC<QuickThemePopoverProps> = ({ isOpen, on
                 className="h-8 w-full cursor-pointer rounded-md border border-white/15 bg-transparent"
               />
             </label>
-            <label className="space-y-1 text-[11px] text-slate-400">
+            <label className="space-y-1 text-[11px] opacity-75">
               <span>Text</span>
               <input
                 type="color"
@@ -142,9 +157,9 @@ export const QuickThemePopover: React.FC<QuickThemePopoverProps> = ({ isOpen, on
 
           <div className="space-y-2 text-xs">
             <div>
-              <div className="mb-1 flex justify-between text-[11px] text-slate-400">
-                <span>Opacity</span>
-                <span className="font-mono text-slate-200">
+              <div className="mb-1 flex justify-between text-[11px]">
+                <span className="opacity-70">Opacity</span>
+                <span className="font-mono font-medium">
                   {Math.round(activeTheme.bgOpacity * 100)}%
                 </span>
               </div>
@@ -155,14 +170,15 @@ export const QuickThemePopover: React.FC<QuickThemePopoverProps> = ({ isOpen, on
                 step={0.02}
                 value={activeTheme.bgOpacity}
                 onChange={(e) => updateLocalTheme({ bgOpacity: Number(e.target.value) })}
-                className="w-full accent-sky-400"
+                style={{ accentColor: activeTheme.accentColor }}
+                className="w-full"
               />
             </div>
 
             <div>
-              <div className="mb-1 flex justify-between text-[11px] text-slate-400">
-                <span>Backdrop Blur</span>
-                <span className="font-mono text-slate-200">{activeTheme.blurPx}px</span>
+              <div className="mb-1 flex justify-between text-[11px]">
+                <span className="opacity-70">Backdrop Blur</span>
+                <span className="font-mono font-medium">{activeTheme.blurPx}px</span>
               </div>
               <input
                 type="range"
@@ -171,14 +187,15 @@ export const QuickThemePopover: React.FC<QuickThemePopoverProps> = ({ isOpen, on
                 step={1}
                 value={activeTheme.blurPx}
                 onChange={(e) => updateLocalTheme({ blurPx: Number(e.target.value) })}
-                className="w-full accent-sky-400"
+                style={{ accentColor: activeTheme.accentColor }}
+                className="w-full"
               />
             </div>
 
             <div>
-              <div className="mb-1 flex justify-between text-[11px] text-slate-400">
-                <span>Corner Radius</span>
-                <span className="font-mono text-slate-200">{activeTheme.borderRadius}px</span>
+              <div className="mb-1 flex justify-between text-[11px]">
+                <span className="opacity-70">Corner Radius</span>
+                <span className="font-mono font-medium">{activeTheme.borderRadius}px</span>
               </div>
               <input
                 type="range"
@@ -187,7 +204,8 @@ export const QuickThemePopover: React.FC<QuickThemePopoverProps> = ({ isOpen, on
                 step={2}
                 value={activeTheme.borderRadius}
                 onChange={(e) => updateLocalTheme({ borderRadius: Number(e.target.value) })}
-                className="w-full accent-sky-400"
+                style={{ accentColor: activeTheme.accentColor }}
+                className="w-full"
               />
             </div>
           </div>
@@ -198,9 +216,7 @@ export const QuickThemePopover: React.FC<QuickThemePopoverProps> = ({ isOpen, on
       {tab === 'dock' && (
         <div className="mt-3 space-y-3 text-xs">
           <div className="space-y-1.5">
-            <p className="font-mono text-[10px] tracking-wider text-slate-400 uppercase">
-              OS Style
-            </p>
+            <p className="font-mono text-[10px] tracking-wider uppercase opacity-65">OS Style</p>
             <div className="grid grid-cols-2 gap-1.5">
               {DOCK_STYLE_PRESETS.map((preset) => (
                 <button
@@ -209,8 +225,8 @@ export const QuickThemePopover: React.FC<QuickThemePopoverProps> = ({ isOpen, on
                   onClick={() => updateLocalDock(preset.defaults)}
                   className={`rounded-lg border px-2.5 py-1.5 text-left transition ${
                     activeDock.style === preset.id
-                      ? 'border-sky-400 bg-sky-500/20 text-sky-200'
-                      : 'border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/10'
+                      ? 'terminal-accent-soft font-semibold'
+                      : 'border-white/10 bg-white/[0.04] opacity-80 hover:bg-white/10 hover:opacity-100'
                   }`}
                 >
                   {preset.name}
@@ -220,9 +236,7 @@ export const QuickThemePopover: React.FC<QuickThemePopoverProps> = ({ isOpen, on
           </div>
 
           <div className="space-y-1.5">
-            <p className="font-mono text-[10px] tracking-wider text-slate-400 uppercase">
-              Position
-            </p>
+            <p className="font-mono text-[10px] tracking-wider uppercase opacity-65">Position</p>
             <div className="grid grid-cols-4 gap-1">
               {(['bottom', 'top', 'left', 'right'] as DockPosition[]).map((pos) => (
                 <button
@@ -231,8 +245,8 @@ export const QuickThemePopover: React.FC<QuickThemePopoverProps> = ({ isOpen, on
                   onClick={() => updateLocalDock({ position: pos })}
                   className={`rounded-lg border py-1.5 capitalize transition ${
                     activeDock.position === pos
-                      ? 'border-sky-400 bg-sky-500/20 text-sky-200'
-                      : 'border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/10'
+                      ? 'terminal-accent-soft font-semibold'
+                      : 'border-white/10 bg-white/[0.04] opacity-80 hover:bg-white/10 hover:opacity-100'
                   }`}
                 >
                   {pos}
@@ -249,9 +263,9 @@ export const QuickThemePopover: React.FC<QuickThemePopoverProps> = ({ isOpen, on
                   widthMode: activeDock.widthMode === 'fit' ? 'full' : 'fit',
                 })
               }
-              className="rounded-lg border border-white/10 bg-white/[0.05] py-1.5 text-slate-200 hover:bg-white/10"
+              className="rounded-lg border border-white/10 bg-white/[0.05] py-1.5 transition hover:bg-white/10"
             >
-              Width: <strong className="text-sky-300">{activeDock.widthMode}</strong>
+              Width: <strong className="terminal-accent-text">{activeDock.widthMode}</strong>
             </button>
             <button
               type="button"
@@ -260,9 +274,9 @@ export const QuickThemePopover: React.FC<QuickThemePopoverProps> = ({ isOpen, on
                   layoutMode: activeDock.layoutMode === 'floating' ? 'fixed' : 'floating',
                 })
               }
-              className="rounded-lg border border-white/10 bg-white/[0.05] py-1.5 text-slate-200 hover:bg-white/10"
+              className="rounded-lg border border-white/10 bg-white/[0.05] py-1.5 transition hover:bg-white/10"
             >
-              Mode: <strong className="text-sky-300">{activeDock.layoutMode}</strong>
+              Mode: <strong className="terminal-accent-text">{activeDock.layoutMode}</strong>
             </button>
           </div>
         </div>
@@ -270,19 +284,26 @@ export const QuickThemePopover: React.FC<QuickThemePopoverProps> = ({ isOpen, on
 
       {/* Tab 3: Wallpaper */}
       {tab === 'wallpaper' && (
-        <div className="mt-3 space-y-2">
+        <div className="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1 terminal-scroll">
           <div className="grid grid-cols-2 gap-2">
-            {data.config.wallpapers.map((wp) => {
+            {data.config.wallpapers.map((wp, idx) => {
               const isVideo = isVideoMediaUrl(wp.url, wp.mediaType);
+              const isActiveWp = wp.id === activeWallpaperId;
               return (
                 <button
-                  key={wp.id}
+                  key={`${wp.id}-${idx}`}
                   type="button"
                   onClick={() => setLocalWallpaper(wp.id)}
+                  style={
+                    isActiveWp
+                      ? {
+                          borderColor: activeTheme.accentColor,
+                          boxShadow: `0 0 0 2px color-mix(in srgb, ${activeTheme.accentColor} 40%, transparent)`,
+                        }
+                      : undefined
+                  }
                   className={`group relative h-20 overflow-hidden rounded-xl border transition ${
-                    wp.id === activeWallpaperId
-                      ? 'border-sky-400 ring-2 ring-sky-400/40'
-                      : 'border-white/10 opacity-75 hover:opacity-100'
+                    isActiveWp ? '' : 'border-white/10 opacity-75 hover:opacity-100'
                   }`}
                 >
                   {isVideo ? (
@@ -298,6 +319,11 @@ export const QuickThemePopover: React.FC<QuickThemePopoverProps> = ({ isOpen, on
                     <img src={wp.url} alt={wp.name} className="h-full w-full object-cover" />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+                  {isActiveWp && (
+                    <span className="terminal-accent-bg absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full text-slate-950 shadow">
+                      <Check className="h-2.5 w-2.5 stroke-[3]" />
+                    </span>
+                  )}
                   <span className="absolute right-2 bottom-1.5 left-2 truncate text-left text-[11px] font-medium text-white">
                     {wp.name}
                   </span>

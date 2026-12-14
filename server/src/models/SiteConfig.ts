@@ -12,6 +12,7 @@ export interface IWallpaperItem {
   isPreset: boolean;
   publicId?: string;
   mediaType?: 'image' | 'video';
+  sizeBytes?: number;
 }
 
 export interface IDockConfig {
@@ -72,6 +73,7 @@ export interface ISiteConfig extends Document {
     skills: boolean;
     education: boolean;
     testimonials: boolean;
+    quote: boolean;
     contact: boolean;
   };
   theme: {
@@ -98,6 +100,7 @@ const WallpaperSchema = new Schema<IWallpaperItem>(
     isPreset: { type: Boolean, default: false },
     publicId: { type: String, default: '' },
     mediaType: { type: String, enum: ['image', 'video'], default: 'image' },
+    sizeBytes: { type: Number, default: 0 },
   },
   { _id: false }
 );
@@ -117,6 +120,7 @@ const SiteConfigSchema = new Schema<ISiteConfig>(
       skills: { type: Boolean, default: true },
       education: { type: Boolean, default: true },
       testimonials: { type: Boolean, default: true },
+      quote: { type: Boolean, default: true },
       contact: { type: Boolean, default: true },
     },
     theme: {

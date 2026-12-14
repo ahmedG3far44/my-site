@@ -4,6 +4,7 @@ interface LoadingSpinnerProps {
   size?: 'xs' | 'sm' | 'md' | 'lg';
   label?: string;
   fullScreen?: boolean;
+  variant?: 'default' | 'admin';
   className?: string;
 }
 
@@ -18,6 +19,7 @@ export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
   size = 'md',
   label,
   fullScreen = false,
+  variant = 'default',
   className = '',
 }) => {
   const spinner = (
@@ -30,6 +32,49 @@ export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
   );
 
   if (fullScreen) {
+    if (variant === 'admin') {
+      return (
+        <div
+          className="admin-shell fixed inset-0 z-50 flex items-center justify-center backdrop-blur-md"
+          style={{
+            backgroundColor: 'var(--admin-bg)',
+            color: 'var(--admin-text)',
+          }}
+          role="status"
+          aria-live="polite"
+        >
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(circle at top, color-mix(in srgb, var(--admin-primary) 16%, transparent), transparent 55%)',
+            }}
+          />
+          <div
+            className="relative z-10 flex flex-col items-center gap-3.5 rounded-2xl border px-8 py-6 shadow-2xl"
+            style={{
+              backgroundColor: 'var(--admin-card)',
+              borderColor: 'var(--admin-border)',
+            }}
+          >
+            <span
+              className="h-9 w-9 animate-spin rounded-full border-[3px] border-t-transparent"
+              style={{
+                borderColor: 'var(--admin-primary)',
+                borderTopColor: 'transparent',
+              }}
+            />
+            <p
+              className="font-mono text-xs tracking-wider"
+              style={{ color: 'var(--admin-muted)' }}
+            >
+              {label || 'Verifying authorization...'}
+            </p>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md">
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-white/10 bg-slate-900/90 px-8 py-6 text-sky-400 shadow-2xl">

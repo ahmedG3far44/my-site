@@ -8,7 +8,7 @@ export const ProtectedRoute: React.FC = () => {
   const location = useLocation();
 
   if (isLoading) {
-    return <LoadingSpinner fullScreen label="Verifying JWT session..." />;
+    return <LoadingSpinner fullScreen variant="admin" label="Verifying JWT session..." />;
   }
 
   if (!isAuthenticated) {
