@@ -8,6 +8,8 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
+    "seed": "node dist/seed.js",
+    "seed:dev": "ts-node src/seed.ts",
     "seed:projects": "ts-node src/scripts/seedProjects.ts",
     "seed:projects:replace": "ts-node src/scripts/seedProjects.ts --replace",
     "test": "node --test -r ts-node/register tests/pricingEngine.test.ts tests/pricingApi.integration.test.ts"

@@ -1,0 +1,69 @@
+# ==============================================================================
+# Production Environment Override (Domain + Nginx SSL + Certbot)
+# - Client:  https://ahmedg3far.site
+# - API:     https://ahmedg3far.site/api/v1/
+# - Uploads: https://ahmedg3far.site/uploads/
+#
+# First-time SSL setup on your server:
+#   ./scripts/init-letsencrypt.sh
+#
+# Subsequent deploys / updates:
+#   docker compose --env-file .env.prod -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# ==============================================================================
+
+services:
+  mongo_db:
+    env_file: !override
+      - ./env/prod/mongo.env
+
+  express_server:
+    env_file: !override
+      - path: ./env/prod/server.env
+        required: true
+
+  react_client:
+    env_file: !override
+      - ./env/prod/client.env
+
+  nginx:
+    image: terminal-portfolio-nginx-prod:latest
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile.prod
+    env_file: !override
+      - ./env/prod/nginx.env
+    ports: !override
+      - "${NGINX_HTTP_PORT:-80}:80"
+      - "${NGINX_HTTPS_PORT:-443}:443"
+    volumes: !override
+      - certbot_conf:/etc/letsencrypt:ro
+      - certbot_www:/var/www/certbot:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/nginx-health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================================
+  # 5. Certbot (Let's Encrypt SSL Issuance & Automatic Renewal)
+  # ============================================================================
+  certbot:
+    image: certbot/certbot:latest
+    container_name: certbot
+    restart: unless-stopped
+    volumes:
+      - certbot_conf:/etc/letsencrypt
+      - certbot_www:/var/www/certbot
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot; sleep 12h & wait $$!; done;'"
+    depends_on:
+      nginx:
+        condition: service_healthy
+    networks:
+      - portfolio_network
+
+volumes:
+  certbot_conf:
+    name: terminal_portfolio_certbot_conf
+  certbot_www:
+    name: terminal_portfolio_certbot_www

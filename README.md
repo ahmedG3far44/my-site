@@ -31,6 +31,56 @@ npm run dev
 
 Open `http://localhost:5173` for the Terminal Portfolio and `http://localhost:5173/admin` for the JWT-protected Admin CMS.
 
+## Docker Deployment Environments
+
+### 1. Local Docker Environment (No Domain, No SSL)
+Runs everything behind Nginx on `localhost`:
+- **Client**: `http://localhost`
+- **API**: `http://localhost/api/v1/`
+- **Uploads**: `http://localhost/uploads/`
+
+Setup env files from examples (if not already present):
+```bash
+cp .env.example .env
+cp env/mongo.env.example env/mongo.env
+cp env/server.docker.env.example env/server.docker.env
+cp env/client.docker.env.example env/client.docker.env
+cp env/nginx.env.example env/nginx.env
+```
+
+Start the local stack:
+```bash
+docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+# (or simply `docker compose up -d --build`, which defaults to local)
+```
+
+### 2. Production Docker Environment (`ahmedg3far.site` + Nginx SSL + Certbot)
+Runs behind Nginx with Let's Encrypt HTTPS certificates and automatic Certbot renewal:
+- **Client**: `https://ahmedg3far.site`
+- **API**: `https://ahmedg3far.site/api/v1/`
+- **Uploads**: `https://ahmedg3far.site/uploads/`
+
+1. Copy the production env templates and fill in strong secrets:
+   ```bash
+   cp .env.prod.example .env.prod
+   cp env/prod/mongo.env.example env/prod/mongo.env
+   cp env/prod/server.env.example env/prod/server.env
+   cp env/prod/client.env.example env/prod/client.env
+   cp env/prod/nginx.env.example env/prod/nginx.env
+   ```
+   Ensure `COOKIE_SECURE=true` and `CLIENT_URL=https://ahmedg3far.site,https://www.ahmedg3far.site` in `env/prod/server.env`, and `CERTBOT_EMAIL` is set in `.env.prod`.
+
+2. Point your DNS `A` record for `ahmedg3far.site` to your server IP (ports `80` and `443` open), then run the first-time SSL bootstrap:
+   ```bash
+   chmod +x scripts/init-letsencrypt.sh
+   ./scripts/init-letsencrypt.sh
+   ```
+
+3. For subsequent deploys/updates:
+   ```bash
+   docker compose --env-file .env.prod -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+   ```
+
 ## Key Endpoints
 
 - **Auth**: `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`

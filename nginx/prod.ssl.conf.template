@@ -1,0 +1,144 @@
+# ==============================================================================
+# Production Nginx Reverse Proxy Gateway with Let's Encrypt SSL
+# - Client (React SPA):   https://${DOMAIN}/
+# - Server (Express API): https://${DOMAIN}/api/v1/
+# - Uploads / Resumes:    https://${DOMAIN}/uploads/
+# ==============================================================================
+
+upstream react_client_upstream {
+    server react_client:80;
+    keepalive 16;
+}
+
+upstream express_server_upstream {
+    server express_server:5000;
+    keepalive 16;
+}
+
+# HTTP (Port 80): ACME challenges + healthcheck + 301 redirect to HTTPS
+server {
+    listen 80;
+    listen [::]:80;
+    server_name ${SERVER_NAMES};
+
+    # Internal container healthcheck (always 200 on port 80)
+    location = /nginx-health {
+        access_log off;
+        add_header Content-Type text/plain;
+        return 200 "nginx gateway ok (ssl)";
+    }
+
+    # Let's Encrypt ACME HTTP-01 challenge for certbot renewal
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    # Redirect all remaining HTTP traffic to HTTPS
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+# HTTPS (Port 443): TLS termination + Reverse Proxy
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name ${SERVER_NAMES};
+
+    # Let's Encrypt SSL Certificates (managed by Certbot)
+    ssl_certificate /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+
+    # Modern TLS configuration
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_timeout 1d;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_tickets off;
+
+    # Security headers
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    # Support 15 MB video/wallpaper uploads + multipart overhead
+    client_max_body_size 20M;
+
+    # Gzip compression
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_min_length 1024;
+    gzip_types
+        text/plain
+        text/css
+        text/javascript
+        application/javascript
+        application/json
+        application/xml
+        image/svg+xml;
+
+    # Gateway healthcheck
+    location = /nginx-health {
+        access_log off;
+        add_header Content-Type text/plain;
+        return 200 "nginx gateway ok (ssl)";
+    }
+
+    # Express API -> https://${DOMAIN}/api/v1/
+    location = /api/v1 {
+        proxy_pass http://express_server_upstream/api/v1;
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Connection "";
+        proxy_pass_request_headers on;
+    }
+
+    location /api/v1/ {
+        proxy_pass http://express_server_upstream/api/v1/;
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Connection "";
+
+        # Preserve cookies & auth headers cleanly
+        proxy_pass_request_headers on;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+        proxy_connect_timeout 15s;
+    }
+
+    # Static uploaded files & inline PDF resumes -> https://${DOMAIN}/uploads/
+    location /uploads/ {
+        proxy_pass http://express_server_upstream/uploads/;
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Connection "";
+    }
+
+    # React Client SPA -> https://${DOMAIN}/
+    location / {
+        proxy_pass http://react_client_upstream;
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+}

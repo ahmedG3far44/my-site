@@ -1,5 +1,7 @@
 import bcrypt from 'bcryptjs';
+import mongoose from 'mongoose';
 import { env } from './config/env';
+import { connectDatabase } from './config/db';
 import { Admin } from './models/Admin';
 import { SiteConfig } from './models/SiteConfig';
 import { About } from './models/About';
@@ -10,11 +12,8 @@ import { Education } from './models/Education';
 import { Testimonial } from './models/Testimonial';
 import { ContactInfo } from './models/Contact';
 import { AdminTheme } from './models/AdminTheme';
-import {
-  DEFAULT_PRICING_CONFIG,
-  getOrCreatePricingConfig,
-} from './services/pricingEngine.service';
-import { getExchangeRates } from './services/exchangeRate.service';
+import { SeedState } from './models/SeedState';
+import { getOrCreatePricingConfig } from './services/pricingEngine.service';
 import {
   LEGACY_DEMO_PROJECT_SLUGS,
   SCRAPED_PROJECTS_SEED,
@@ -24,6 +23,17 @@ import {
   LEGACY_DEMO_EXPERIENCE_COMPANIES,
 } from './data/experienceSeed';
 import { ensureUniqueWallpaperIds } from './routes/config.routes';
+
+const INITIAL_SEED_KEY = 'portfolio_initial_seed';
+
+export interface SeedDatabaseOptions {
+  force?: boolean;
+}
+
+export interface SeedDatabaseResult {
+  seeded: boolean;
+  seededAt: Date;
+}
 
 const PRESET_WALLPAPERS = [
   {
@@ -58,7 +68,22 @@ const PRESET_WALLPAPERS = [
   },
 ];
 
-export async function seedDatabase(): Promise<void> {
+export async function seedDatabase(
+  options: SeedDatabaseOptions = {}
+): Promise<SeedDatabaseResult> {
+  const { force = false } = options;
+
+  const existingSeedState = await SeedState.findOne({ key: INITIAL_SEED_KEY }).lean();
+  if (existingSeedState && !force) {
+    console.log(
+      `[seed] Portfolio data already seeded on ${new Date(existingSeedState.seededAt).toISOString()}. Skipping (pass --force to re-run).`
+    );
+    return {
+      seeded: false,
+      seededAt: new Date(existingSeedState.seededAt),
+    };
+  }
+
   // 1. Admin Account
   const adminCount = await Admin.countDocuments();
   if (adminCount === 0) {
@@ -619,12 +644,39 @@ export async function seedDatabase(): Promise<void> {
 
   // 11. Regional Pricing & Dynamic Hourly Rate Configuration (single global record)
   const existingPricing = await getOrCreatePricingConfig();
-  const cacheDurationHours =
-    existingPricing?.cacheDurationHours || DEFAULT_PRICING_CONFIG.cacheDurationHours;
   console.log(
     `[seed] Global PricingConfig ready ($${existingPricing.baseHourlyRateUsd}/hr ${existingPricing.baseCurrency}, ${existingPricing.productiveHoursPerDay}h/day, ${existingPricing.workingDaysPerWeek}d/wk)`
   );
 
-  // Non-blocking warm-up of backend exchange-rate cache so first client estimate is instant
-  void getExchangeRates(cacheDurationHours).catch(() => undefined);
+  // Record completion in MongoDB so subsequent container restarts skip initial seeding
+  const seededAt = new Date();
+  await SeedState.findOneAndUpdate(
+    { key: INITIAL_SEED_KEY },
+    { $set: { seededAt, version: 1 } },
+    { upsert: true, new: true }
+  );
+  console.log(`[seed] Portfolio data seeding complete (${seededAt.toISOString()})`);
+
+  return { seeded: true, seededAt };
+}
+
+async function runSeedCli(): Promise<void> {
+  const force = process.argv.includes('--force');
+  await connectDatabase();
+  try {
+    await seedDatabase({ force });
+  } finally {
+    await mongoose.disconnect();
+  }
+}
+
+if (require.main === module) {
+  runSeedCli()
+    .then(() => {
+      process.exit(0);
+    })
+    .catch((err) => {
+      console.error('[seed] Failed to seed portfolio data:', err);
+      process.exit(1);
+    });
 }

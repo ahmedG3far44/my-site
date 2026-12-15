@@ -7,11 +7,15 @@ server/dist/
 
 # Environment files with secrets (keep *.example tracked)
 .env
+.env.local
+.env.prod
 server/.env
 client/.env
 env/*.env
+env/prod/*.env
 !*.env.example
 !env/*.env.example
+!env/prod/*.env.example
 
 # Local uploads
 server/uploads/
