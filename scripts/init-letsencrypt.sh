@@ -61,7 +61,12 @@ done
 DOMAIN_ARGS=(-d "$DOMAIN")
 if [ -n "$EXTRA_DOMAINS" ]; then
   for d in $(echo "$EXTRA_DOMAINS" | tr ',' ' '); do
-    [ -n "$d" ] && DOMAIN_ARGS+=(-d "$d")
+    if [ -n "$d" ]; then
+      if command -v getent >/dev/null 2>&1 && ! getent hosts "$d" >/dev/null 2>&1; then
+        echo "Warning: '$d' does not resolve in DNS yet. Add an A/CNAME record for '$d' or remove it from EXTRA_DOMAINS in $ENV_FILE."
+      fi
+      DOMAIN_ARGS+=(-d "$d")
+    fi
   done
 fi
 
@@ -79,6 +84,7 @@ echo "==> Requesting Let's Encrypt SSL certificate for: ${DOMAIN_ARGS[*]}"
     --agree-tos \
     --no-eff-email \
     --non-interactive \
+    --expand \
     --keep-until-expiring \
     "${STAGING_ARG[@]}" \
     "${DOMAIN_ARGS[@]}"

@@ -261,12 +261,11 @@ router.post(
       const destination = path.join(uploadsDir, safeName);
       await fs.promises.writeFile(destination, file.buffer);
 
-      const baseUrl = `${req.protocol}://${req.get('host')}`;
       res.status(201).json({
         success: true,
         message: 'Uploaded to local media storage.',
         data: {
-          url: `${baseUrl}/uploads/${safeName}`,
+          url: `/uploads/${safeName}`,
           publicId: safeName,
           resourceType: isVideo ? 'video' : 'image',
           bytes: file.size,
@@ -346,12 +345,11 @@ router.post(
       const destination = path.join(resumesDir, safeName);
       await fs.promises.writeFile(destination, file.buffer);
 
-      const baseUrl = `${req.protocol}://${req.get('host')}`;
       res.status(201).json({
         success: true,
         message: 'PDF resume uploaded successfully.',
         data: {
-          url: `${baseUrl}/uploads/resumes/${safeName}`,
+          url: `/uploads/resumes/${safeName}`,
           fileName: file.originalname || safeName,
           bytes: file.size,
         },

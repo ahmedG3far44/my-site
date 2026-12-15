@@ -365,12 +365,11 @@ router.post(
       const destination = path.join(quotationImagesDir, safeName);
       await fs.promises.writeFile(destination, file.buffer);
 
-      const baseUrl = `${req.protocol}://${req.get('host')}`;
       res.status(201).json({
         success: true,
         message: 'Reference image uploaded.',
         data: {
-          url: `${baseUrl}/uploads/quotations/images/${safeName}`,
+          url: `/uploads/quotations/images/${safeName}`,
           fileName: file.originalname || safeName,
           bytes: file.size,
           provider: 'local',
@@ -418,12 +417,11 @@ router.post(
             ? 'application/msword'
             : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
-      const baseUrl = `${req.protocol}://${req.get('host')}`;
       res.status(201).json({
         success: true,
         message: 'Project brief document uploaded.',
         data: {
-          url: `${baseUrl}/uploads/quotations/briefs/${safeName}`,
+          url: `/uploads/quotations/briefs/${safeName}`,
           fileName: file.originalname || safeName,
           mimeType: resolvedMime,
           bytes: file.size,

@@ -190,12 +190,11 @@ router.post(
       const ext = path.extname(file.originalname).toLowerCase() || rule.exts[0];
       const safeName = `avatar-${Date.now()}-${crypto.randomBytes(5).toString('hex')}${ext}`;
       await fs.promises.writeFile(path.join(uploadsDir, safeName), file.buffer);
-      const baseUrl = `${req.protocol}://${req.get('host')}`;
 
       res.status(201).json({
         success: true,
         data: {
-          url: `${baseUrl}/uploads/${safeName}`,
+          url: `/uploads/${safeName}`,
           publicId: safeName,
           provider: 'local',
         },
