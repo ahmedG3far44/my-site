@@ -1,16 +1,17 @@
 # Dependencies
 node_modules/
 
-# Build outputs
-client/dist/
-server/dist/
+# Next.js build outputs
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
 
 # Environment files with secrets (keep *.example tracked)
 .env
 .env.local
+.env.*.local
 .env.prod
-server/.env
-client/.env
 env/*.env
 env/prod/*.env
 !*.env.example
@@ -18,7 +19,10 @@ env/prod/*.env
 !env/prod/*.env.example
 
 # Local uploads
-server/uploads/
+uploads/
+
+# Vercel
+.vercel
 
 # Logs & OS files
 *.log

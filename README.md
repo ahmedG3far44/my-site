@@ -1,96 +1,59 @@
-# Terminal Portfolio & Admin CMS
+# Terminal Portfolio & Admin CMS (Next.js)
 
-Full-stack desktop-style **Terminal Portfolio & Admin CMS** built with **React 19**, **TailwindCSS v4**, **TypeScript**, **Express**, **Mongoose**, **Zod**, and **JWT (Access + Refresh Tokens via HTTP-only Cookies & Headers)**.
+Full-stack desktop-style **Terminal Portfolio & Admin CMS** built with **Next.js (App Router)**, **React 19**, **TailwindCSS v4**, **TypeScript**, **MongoDB + Mongoose**, **Zod**, **JWT (Access + Refresh Tokens via HTTP-only Cookies & Headers)**, and **pnpm**.
 
 ## Architecture
 
-- **`server/`**: Express + TypeScript + Nodemon + Mongoose + Zod + JWT Auth + Cloudinary/Local Media Uploads
-- **`client/`**: React 19 + Vite + TailwindCSS v4 (`@import "tailwindcss";` & `@theme`) + TipTap Rich-Text Editor + LocalStorage Theme Persistence
+- **`src/app/`**: Next.js App Router pages (`/` portfolio, `/testimonial/[token]` public feedback invite, `/admin/login`, `/admin/*` CMS dashboard) and full REST API Route Handlers (`/api/*`, `/api/v1/*`, `/uploads/*`)
+- **`src/models/`**: Mongoose models with HMR/serverless-safe caching
+- **`src/services/`**: Authoritative regional pricing engine, exchange-rate caching, and client API/Cloudinary upload helpers
+- **`src/seed.ts` & `src/scripts/seedProjects.ts`**: Idempotent MongoDB seeding with all default portfolio content, themes, pricing config, scraped projects, and work experience
+- **`vercel.json`**: Vercel deployment configuration (pnpm + Next.js + `/api/v1` rewrites + API function limits)
 
 ## Quick Start
 
-### 1. Start the Backend (`server/`)
-Ensure MongoDB is running locally (`mongodb://127.0.0.1:27017/terminal-portfolio`) or update `server/.env`.
+### 1. Configure Environment
+Ensure MongoDB is running locally (`mongodb://127.0.0.1:27017/terminal-portfolio`) or set `MONGO_URI` in `.env` (copy from `.env.example`).
 
+### 2. Install & Run with pnpm
 ```bash
-cd server
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
-On first launch, MongoDB is automatically seeded with rich default portfolio content and a default admin account:
-- **Email**: `admin@terminal.dev`
-- **Password**: `Admin@123456`
-
-### 2. Start the Frontend (`client/`)
+On first API request, MongoDB is automatically seeded (unless `SKIP_BOOT_SEED=true`), or you can run seed scripts manually:
 ```bash
-cd client
-npm install
-npm run dev
+pnpm seed
+pnpm seed:force
+pnpm seed:projects
+pnpm seed:projects:replace
 ```
 
-Open `http://localhost:5173` for the Terminal Portfolio and `http://localhost:5173/admin` for the JWT-protected Admin CMS.
+Open `http://localhost:3000` for the Terminal Portfolio and `http://localhost:3000/admin` for the JWT-protected Admin CMS.
 
-## Docker Deployment Environments
+## Scripts
 
-### 1. Local Docker Environment (No Domain, No SSL)
-Runs everything behind Nginx on `localhost`:
-- **Client**: `http://localhost`
-- **API**: `http://localhost/api/v1/`
-- **Uploads**: `http://localhost/uploads/`
+- `pnpm dev` — Start Next.js dev server
+- `pnpm build` — Build production Next.js bundle
+- `pnpm start` — Start production Next.js server
+- `pnpm typecheck` — Run TypeScript type checking
+- `pnpm test` — Run pricing engine unit and API integration tests
+- `pnpm seed` — Run database seed (`pnpm seed:force` to re-run)
+- `pnpm seed:projects` — Upsert scraped projects & experiences (`pnpm seed:projects:replace` to replace all)
 
-Setup env files from examples (if not already present):
-```bash
-cp .env.example .env
-cp env/mongo.env.example env/mongo.env
-cp env/server.docker.env.example env/server.docker.env
-cp env/client.docker.env.example env/client.docker.env
-cp env/nginx.env.example env/nginx.env
-```
+## Key API Endpoints
 
-Start the local stack:
-```bash
-docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
-# (or simply `docker compose up -d --build`, which defaults to local)
-```
+All endpoints are available under `/api/*` (and `/api/v1/*` via rewrite):
 
-### 2. Production Docker Environment (`ahmedg3far.site` + Nginx SSL + Certbot)
-Runs behind Nginx with Let's Encrypt HTTPS certificates and automatic Certbot renewal:
-- **Client**: `https://ahmedg3far.site`
-- **API**: `https://ahmedg3far.site/api/v1/`
-- **Uploads**: `https://ahmedg3far.site/uploads/`
-
-1. Copy the production env templates and fill in strong secrets:
-   ```bash
-   cp .env.prod.example .env.prod
-   cp env/prod/mongo.env.example env/prod/mongo.env
-   cp env/prod/server.env.example env/prod/server.env
-   cp env/prod/client.env.example env/prod/client.env
-   cp env/prod/nginx.env.example env/prod/nginx.env
-   ```
-   Ensure `COOKIE_SECURE=true` and `CLIENT_URL=https://ahmedg3far.site,https://www.ahmedg3far.site` in `env/prod/server.env`, and `CERTBOT_EMAIL` is set in `.env.prod`.
-
-2. Point your DNS `A` record for `ahmedg3far.site` to your server IP (ports `80` and `443` open), then run the first-time SSL bootstrap:
-   ```bash
-   chmod +x scripts/init-letsencrypt.sh
-   ./scripts/init-letsencrypt.sh
-   ```
-
-3. For subsequent deploys/updates:
-   ```bash
-   docker compose --env-file .env.prod -f docker-compose.yml -f docker-compose.prod.yml up -d --build
-   ```
-
-## Key Endpoints
-
+- **Health**: `GET /api/health`
 - **Auth**: `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`
 - **Bootstrap**: `GET /api/portfolio`
-- **Config & Theme**: `GET /api/config`, `PUT /api/config` (Admin)
-- **About**: `GET /api/about`, `PUT /api/about` (Admin)
-- **Projects**: `GET /api/projects`, `POST /api/projects`, `PUT /api/projects/:id`, `PATCH /api/projects/reorder`, `DELETE /api/projects/:id`
-- **Experience**: `GET /api/experiences`, `POST`, `PUT /:id`, `PATCH /reorder`, `DELETE /:id`
-- **Skills**: `GET /api/skills`, `POST`, `PUT /:id`, `PATCH /reorder`, `DELETE /:id`
-- **Education**: `GET /api/education`, `POST`, `PUT /:id`, `PATCH /reorder`, `DELETE /:id`
-- **Testimonials**: `GET /api/testimonials`, `POST`, `PUT /:id`, `PATCH /reorder`, `DELETE /:id`
-- **Contact & Inbox**: `GET /api/contact`, `PUT /api/contact`, `POST /api/contact/messages`, `GET /api/contact/messages`, `PATCH /api/contact/messages/:id/read`, `DELETE /api/contact/messages/:id`
-- **Media Uploads**: `POST /api/uploads/signature`, `POST /api/uploads/media`
+- **Config & Appearance & SEO**: `GET /api/config`, `PUT /api/config`, `PATCH /api/config/appearance`, `PUT /api/config/seo`, `POST /api/config/wallpapers`, `DELETE /api/config/wallpapers/:id`, `POST /api/config/wallpapers/sync`
+- **About & Custom Tools**: `GET /api/about`, `PUT /api/about`, `POST /api/about/custom-tools`, `PUT /api/about/custom-tools/:id`, `PATCH /api/about/custom-tools/:id/visibility`, `DELETE /api/about/custom-tools/:id`
+- **Projects / Experience / Skills / Education**: `GET`, `POST`, `PUT /:id`, `PATCH /reorder`, `DELETE /:id`
+- **Testimonials & Invites**: `GET`, `POST`, `PUT /:id`, `PATCH /reorder`, `DELETE /:id`, `GET /invite/:token`, `POST /public/:token`, `POST /public/upload-avatar`, `GET/POST /invites`, `DELETE /invites/:id`
+- **Contact & Inbox**: `GET /api/contact`, `PUT /api/contact`, `POST/GET /api/contact/messages`, `PATCH /api/contact/messages/:id/read`, `DELETE /api/contact/messages/:id`
+- **Admin Themes**: `GET /api/admin-themes/active`, `GET/POST /api/admin-themes`, `PUT/DELETE /api/admin-themes/:id`, `PATCH /api/admin-themes/:id/activate`
+- **Pricing Engine**: `GET /api/pricing/settings/public`, `GET/PUT /api/pricing/settings`, `POST /api/pricing/settings/reset`, `GET /api/pricing/catalog`, `POST /api/pricing/calculate`, `GET/PUT /api/pricing/config`, `POST /api/pricing/rates/refresh`
+- **Quotations & Tracking**: `GET/POST /api/quotations`, `GET/PATCH/DELETE /api/quotations/:id`, `GET /api/quotations/track/:referenceCode`, `POST /api/quotations/public/upload-reference-image`, `POST /api/quotations/public/upload-brief-doc`
+- **Media & Resume Uploads**: `POST /api/uploads/signature`, `POST/DELETE /api/uploads/media`, `POST /api/uploads/resume`, `GET /uploads/*`
