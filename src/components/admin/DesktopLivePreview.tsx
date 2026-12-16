@@ -194,26 +194,13 @@ export const DesktopLivePreview: React.FC<DesktopLivePreviewProps> = ({ config }
     'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=300&q=75';
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-          <h2 className="font-mono text-xs font-semibold tracking-wider text-slate-200 uppercase">
-            Live Desktop Preview
-          </h2>
-        </div>
-        <span className="rounded-md border border-slate-800 bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-slate-400">
-          {dock.style} · {dock.position} · {dock.layoutMode}
-        </span>
-      </div>
-
-      {/* Desktop Monitor Viewport Frame (isolated from Admin Dashboard theme overrides) */}
+    /* Desktop Monitor Viewport Frame (isolated from Admin Dashboard theme overrides) */
+    <div
+      className="live-desktop-preview-scope h-full w-full overflow-hidden"
+      style={{ backgroundColor: '#020617', color: '#f1f5f9' }}
+    >
       <div
-        className="live-desktop-preview-scope overflow-hidden rounded-2xl border border-slate-700/90"
-        style={{ backgroundColor: '#020617', color: '#f1f5f9' }}
-      >
-        <div
-          className="relative flex h-[470px] w-full flex-col overflow-hidden bg-cover bg-center transition-all duration-300"
+        className="relative flex h-full w-full flex-col overflow-hidden bg-cover bg-center transition-all duration-300"
           style={{
             backgroundImage: !isVideoWp && activeWp?.url ? `url(${activeWp.url})` : undefined,
           }}
@@ -324,9 +311,9 @@ export const DesktopLivePreview: React.FC<DesktopLivePreviewProps> = ({ config }
               )}
 
               {/* Terminal Window Preview */}
-              <div className="flex min-w-0 flex-1 items-center justify-center p-4">
+              <div className="flex min-w-0 flex-1 items-center justify-center p-3 sm:p-4">
                 <div
-                  className="w-full max-w-md overflow-hidden border shadow-2xl transition-all duration-200"
+                  className="w-full max-w-xl overflow-hidden border shadow-2xl transition-all duration-200"
                   style={{
                     backgroundColor: `rgba(${hexToRgbString(theme.bgColor)}, ${theme.bgOpacity})`,
                     backdropFilter: `blur(${theme.blurPx}px)`,
@@ -460,29 +447,6 @@ export const DesktopLivePreview: React.FC<DesktopLivePreviewProps> = ({ config }
               </div>
             )}
           </div>
-        </div>
-      </div>
-
-      {/* Live Token Summary */}
-      <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-800 bg-slate-900/70 p-2.5 font-mono text-[10px] text-slate-400">
-        <div>
-          <p className="text-slate-500">TERMINAL</p>
-          <p className="mt-0.5 text-slate-200">
-            {Math.round(theme.bgOpacity * 100)}% · blur:{theme.blurPx}px
-          </p>
-        </div>
-        <div>
-          <p className="text-slate-500">DOCK</p>
-          <p className="mt-0.5 text-slate-200">
-            {dock.style} · {dock.position}
-          </p>
-        </div>
-        <div>
-          <p className="text-slate-500">TOP BAR</p>
-          <p className="mt-0.5 text-slate-200">
-            py:{topBar.paddingY}px · blur:{topBar.blurPx}px
-          </p>
-        </div>
       </div>
     </div>
   );

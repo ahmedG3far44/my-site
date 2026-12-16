@@ -4,8 +4,8 @@ import React, { useState } from 'react';
 import { Palette, RotateCcw, X, Image as ImageIcon, LayoutGrid, Check } from 'lucide-react';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { DOCK_STYLE_PRESETS, THEME_PRESETS } from '../../data/defaultSeed';
-import { isVideoMediaUrl } from '../../utils/mediaValidation';
 import { hexToRgbString } from '../../services/themeStorage';
+import { WallpaperThumbnail } from '../ui/WallpaperThumbnail';
 import { DockPosition } from '../../types';
 
 interface QuickThemePopoverProps {
@@ -298,12 +298,11 @@ export const QuickThemePopover: React.FC<QuickThemePopoverProps> = ({ isOpen, on
       {tab === 'wallpaper' && (
         <div className="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1 terminal-scroll">
           <div className="grid grid-cols-2 gap-2">
-            {data.config.wallpapers.map((wp, idx) => {
-              const isVideo = isVideoMediaUrl(wp.url, wp.mediaType);
+            {data.config.wallpapers.map((wp) => {
               const isActiveWp = wp.id === activeWallpaperId;
               return (
                 <button
-                  key={`${wp.id}-${idx}`}
+                  key={wp.id}
                   type="button"
                   onClick={() => setLocalWallpaper(wp.id)}
                   style={
@@ -318,25 +317,19 @@ export const QuickThemePopover: React.FC<QuickThemePopoverProps> = ({ isOpen, on
                     isActiveWp ? '' : 'border-white/10 opacity-75 hover:opacity-100'
                   }`}
                 >
-                  {isVideo ? (
-                    <video
-                      src={wp.url}
-                      autoPlay
-                      loop
-                      muted
-                      playsInline
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <img src={wp.url} alt={wp.name} className="h-full w-full object-cover" />
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+                  <WallpaperThumbnail
+                    url={wp.url}
+                    name={wp.name}
+                    mediaType={wp.mediaType}
+                    heightClass="h-20"
+                  />
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
                   {isActiveWp && (
-                    <span className="terminal-accent-bg absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full text-slate-950 shadow">
+                    <span className="terminal-accent-bg pointer-events-none absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full text-slate-950 shadow">
                       <Check className="h-2.5 w-2.5 stroke-[3]" />
                     </span>
                   )}
-                  <span className="absolute right-2 bottom-1.5 left-2 truncate text-left text-[11px] font-medium text-white">
+                  <span className="pointer-events-none absolute right-2 bottom-1.5 left-2 truncate text-left text-[11px] font-medium text-white">
                     {wp.name}
                   </span>
                 </button>

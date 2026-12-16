@@ -89,6 +89,52 @@ export function isGifMediaUrl(url: string): boolean {
 }
 
 /**
+ * Returns a lightweight static thumbnail URL for wallpaper grids:
+ * - Cloudinary images -> 480px auto-format/quality crop (first frame JPG for GIFs at rest)
+ * - Cloudinary videos -> 480px first-frame JPEG poster (eliminates video decoding at rest)
+ * - Unsplash images -> 480px thumbnail instead of 2400px full-res
+ * Returns null for non-Cloudinary videos (caller falls back to metadata-only <video>).
+ */
+export function getWallpaperThumbnailUrl(
+  url: string,
+  options: { isVideo?: boolean; isGif?: boolean; width?: number } = {}
+): string | null {
+  if (!url) return null;
+  const { isVideo = false, isGif = false, width = 480 } = options;
+
+  // Cloudinary Video -> static JPG poster frame at t=0
+  if (isVideo) {
+    if (url.includes('res.cloudinary.com') && url.includes('/video/upload/')) {
+      const transformed = url.replace(
+        '/video/upload/',
+        `/video/upload/so_0,f_jpg,q_auto,w_${width},c_fill/`
+      );
+      return transformed.replace(/\.(mp4|webm)(\?.*)?$/i, '.jpg$2');
+    }
+    return null;
+  }
+
+  // Cloudinary Image / GIF -> resized lightweight thumbnail (static frame 1 for GIFs at rest)
+  if (url.includes('res.cloudinary.com') && url.includes('/image/upload/')) {
+    const transform = isGif
+      ? `f_jpg,pg_1,q_auto,w_${width},c_fill`
+      : `f_auto,q_auto,w_${width},c_fill`;
+    return url.replace('/image/upload/', `/image/upload/${transform}/`);
+  }
+
+  // Unsplash preset URLs -> request 480px instead of 2400px for grid thumbnails
+  if (url.includes('images.unsplash.com')) {
+    if (/[?&]w=\d+/.test(url)) {
+      return url.replace(/([?&])w=\d+/, `$1w=${width}`).replace(/([?&])q=\d+/, '$1q=70');
+    }
+    const sep = url.includes('?') ? '&' : '?';
+    return `${url}${sep}auto=format&fit=crop&w=${width}&q=70`;
+  }
+
+  return url;
+}
+
+/**
  * Validates a File against the exact supported formats and per-format max size rules.
  * Returns null if valid, or a descriptive user-facing error message if invalid.
  */

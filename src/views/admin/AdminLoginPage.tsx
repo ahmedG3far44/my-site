@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { z } from 'zod';
-import { Lock, Terminal, ArrowLeft, ShieldCheck } from 'lucide-react';
+import { Lock, Terminal, ArrowLeft, ShieldCheck, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../services/api';
 import { Button, Card, ErrorMessage, Input, LoadingSpinner } from '../../components/ui';
@@ -14,15 +14,23 @@ const loginSchema = z.object({
   password: z.string().min(6, 'Password must be at least 6 characters'),
 });
 
-export const AdminLoginPage: React.FC = () => {
+interface AdminLoginPageProps {
+  devCredentials?: {
+    email: string;
+    password: string;
+  } | null;
+}
+
+export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ devCredentials = null }) => {
   const { isAuthenticated, isLoading, login } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const fromParam = searchParams.get('from');
   const from = fromParam && fromParam.startsWith('/') ? fromParam : '/admin';
 
-  const [email, setEmail] = useState('admin@terminal.dev');
-  const [password, setPassword] = useState('Admin@123456');
+  const [email, setEmail] = useState(devCredentials?.email ?? '');
+  const [password, setPassword] = useState(devCredentials?.password ?? '');
+  const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -108,6 +116,7 @@ export const AdminLoginPage: React.FC = () => {
               type="email"
               required
               autoComplete="email"
+              placeholder="Enter admin email"
               value={email}
               readOnly={isSubmitting}
               disabled={isSubmitting}
@@ -120,9 +129,10 @@ export const AdminLoginPage: React.FC = () => {
 
             <Input
               label="Password"
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               required
               autoComplete="current-password"
+              placeholder="Enter password"
               value={password}
               readOnly={isSubmitting}
               disabled={isSubmitting}
@@ -131,6 +141,18 @@ export const AdminLoginPage: React.FC = () => {
                 setPassword(e.target.value);
                 setFieldErrors((f) => ({ ...f, password: '' }));
               }}
+              rightSlot={
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  title={showPassword ? 'Hide password' : 'Show password'}
+                  className="rounded-md p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-slate-200 disabled:opacity-50"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              }
             />
 
             <Button
@@ -146,18 +168,20 @@ export const AdminLoginPage: React.FC = () => {
             </Button>
           </form>
 
-          <div className="mt-5 rounded-xl border border-slate-800 bg-slate-950/70 p-3 font-mono text-[11px] text-slate-400">
-            <div className="flex items-center gap-1.5 font-semibold text-sky-400">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Default Seeded Admin Credentials
+          {devCredentials && (
+            <div className="mt-5 rounded-xl border border-slate-800 bg-slate-950/70 p-3 font-mono text-[11px] text-slate-400">
+              <div className="flex items-center gap-1.5 font-semibold text-sky-400">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Development Admin Credentials (from .env)
+              </div>
+              <p className="mt-1">
+                Email: <code className="text-slate-200">{devCredentials.email}</code>
+              </p>
+              <p>
+                Pass: <code className="text-slate-200">{devCredentials.password}</code>
+              </p>
             </div>
-            <p className="mt-1">
-              Email: <code className="text-slate-200">admin@terminal.dev</code>
-            </p>
-            <p>
-              Pass: <code className="text-slate-200">Admin@123456</code>
-            </p>
-          </div>
+          )}
         </Card>
 
         <div className="text-center">

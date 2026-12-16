@@ -46,6 +46,7 @@ import {
   SuccessMessage,
   Toggle,
 } from '../ui';
+import { WallpaperThumbnail } from '../ui/WallpaperThumbnail';
 import { DesktopLivePreview } from './DesktopLivePreview';
 
 function formatWallpaperSize(bytes?: number): string {
@@ -57,8 +58,30 @@ function formatWallpaperSize(bytes?: number): string {
   return `${mb >= 10 ? mb.toFixed(0) : mb.toFixed(1)} MB`;
 }
 
+type AppearanceSectionKey =
+  | 'backgrounds'
+  | 'dock'
+  | 'topBar'
+  | 'terminal'
+  | 'visibility'
+  | 'prompt';
+
+const APPEARANCE_SECTIONS: Array<{
+  key: AppearanceSectionKey;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { key: 'backgrounds', label: 'Backgrounds', icon: Monitor },
+  { key: 'dock', label: 'Dock', icon: LayoutGrid },
+  { key: 'topBar', label: 'Top Bar', icon: PanelTop },
+  { key: 'terminal', label: 'Terminal Window', icon: Palette },
+  { key: 'visibility', label: 'Section Visibility', icon: Eye },
+  { key: 'prompt', label: 'Prompt Settings', icon: Terminal },
+];
+
 export const AppearanceManager: React.FC = () => {
   const { data, syncConfigFromAdmin, reloadPortfolio } = usePortfolio();
+  const [activeSection, setActiveSection] = useState<AppearanceSectionKey>('backgrounds');
 
   const [form, setForm] = useState<SiteConfig>(() => ({
     ...data.config,
@@ -71,6 +94,8 @@ export const AppearanceManager: React.FC = () => {
   }, [reloadPortfolio]);
 
   const [newWpName, setNewWpName] = useState('');
+  const [wpFilter, setWpFilter] = useState<'all' | 'image' | 'video'>('all');
+  const [visibleWpCount, setVisibleWpCount] = useState(9);
   const [isUploadingWp, setIsUploadingWp] = useState(false);
   const [isSyncingWp, setIsSyncingWp] = useState(false);
   const [deletingWpId, setDeletingWpId] = useState<string | null>(null);
@@ -112,7 +137,17 @@ export const AppearanceManager: React.FC = () => {
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
-        if (err.fieldErrors) setFieldErrors(err.fieldErrors);
+        if (err.fieldErrors) {
+          setFieldErrors(err.fieldErrors);
+          const errorKeys = Object.keys(err.fieldErrors);
+          if (
+            errorKeys.some((k) =>
+              ['logoText', 'workspaceLabel', 'username', 'hostname', 'logoIcon', 'logoImageUrl'].includes(k)
+            )
+          ) {
+            setActiveSection('prompt');
+          }
+        }
       } else {
         setError(err instanceof Error ? err.message : 'Failed to save configuration.');
       }
@@ -257,11 +292,42 @@ export const AppearanceManager: React.FC = () => {
       <ErrorMessage message={error} fieldErrors={fieldErrors} onClose={() => setError(null)} />
       <SuccessMessage message={success} onClose={() => setSuccess(null)} />
 
-      {/* 2-Column Layout: Left Controls + Right Sticky Live Desktop Preview */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        {/* LEFT COLUMN: All Customization Controls */}
-        <div className="space-y-6 lg:col-span-7">
+      {/* Full-Width Vertical Flex Layout: 1. Section Filter -> 2. Active Section -> 3. Sticky Bottom Preview */}
+      <div className="flex flex-col gap-5">
+        {/* 1. Section Filter Bar */}
+        <Card variant="admin" padding="sm" className="w-full">
+          <div
+            role="tablist"
+            aria-label="Appearance editor sections"
+            className="flex flex-wrap items-center gap-2"
+          >
+            {APPEARANCE_SECTIONS.map(({ key, label, icon: Icon }) => {
+              const isSelected = activeSection === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setActiveSection(key)}
+                  className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                    isSelected
+                      ? 'border-sky-400 bg-sky-500/15 text-sky-300 ring-1 ring-sky-400/40'
+                      : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-600 hover:text-white'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+
+        {/* 3. Selected Section Controls (only the active section is rendered) */}
+        <div className="flex flex-col gap-5">
           {/* 1. Desktop Background Manager */}
+          {activeSection === 'backgrounds' && (
           <Card variant="admin" padding="lg" className="space-y-4">
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div className="flex items-center gap-2 text-sm font-semibold text-sky-400">
@@ -320,87 +386,162 @@ export const AppearanceManager: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {form.wallpapers.map((wp, idx) => {
-                const isActive = wp.id === form.activeWallpaperId;
-                const isVideo = isVideoMediaUrl(wp.url, wp.mediaType);
-                const isGif = isGifMediaUrl(wp.url);
-                const sizeLabel = !wp.isPreset ? formatWallpaperSize(wp.sizeBytes) : '';
-                return (
-                  <div
-                    key={`${wp.id}-${idx}`}
-                    onClick={() =>
-                      !isSubmitting && setForm((p) => ({ ...p, activeWallpaperId: wp.id }))
-                    }
-                    className={`group relative cursor-pointer overflow-hidden rounded-xl border transition ${
-                      isActive
-                        ? 'border-sky-400 ring-2 ring-sky-400/40'
-                        : 'border-slate-800 hover:border-slate-600'
-                    }`}
-                  >
-                    {isVideo ? (
-                      <video
-                        src={wp.url}
-                        autoPlay
-                        loop
-                        muted
-                        playsInline
-                        className="h-24 w-full object-cover"
-                      />
-                    ) : (
-                      <img src={wp.url} alt={wp.name} className="h-24 w-full object-cover" />
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/15 to-transparent" />
-                    {(isVideo || isGif) && (
-                      <span className="absolute top-1.5 left-1.5 rounded bg-sky-500/85 px-1.5 py-0.5 font-mono text-[9px] font-bold text-slate-950">
-                        {isVideo ? 'VIDEO' : 'GIF'}
-                      </span>
-                    )}
-                    <div className="absolute right-2 bottom-1.5 left-2 flex items-center justify-between gap-1.5">
-                      <span
-                        className="min-w-0 flex-1 truncate text-[11px] font-medium"
-                        style={{ color: '#ffffff', textShadow: '0 1px 3px rgba(0,0,0,0.85)' }}
-                      >
-                        {wp.name}
-                      </span>
-                      <div className="flex shrink-0 items-center gap-1">
-                        {sizeLabel && (
-                          <span
-                            className="rounded bg-black/65 px-1.5 py-0.5 font-mono text-[9px] font-semibold backdrop-blur-sm"
-                            style={{ color: '#e2e8f0' }}
-                          >
-                            {sizeLabel}
-                          </span>
-                        )}
-                        {isActive && (
-                          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-sky-500 text-slate-950">
-                            <Check className="h-2.5 w-2.5 stroke-[3]" />
-                          </span>
-                        )}
-                      </div>
-                    </div>
+            {/* Media Filter Bar (All / Images / Videos) */}
+            {(() => {
+              const videoCount = form.wallpapers.filter((w) =>
+                isVideoMediaUrl(w.url, w.mediaType)
+              ).length;
+              const imageCount = form.wallpapers.length - videoCount;
+              const filteredWallpapers = form.wallpapers.filter((w) => {
+                const isVid = isVideoMediaUrl(w.url, w.mediaType);
+                if (wpFilter === 'video') return isVid;
+                if (wpFilter === 'image') return !isVid;
+                return true;
+              });
+              const displayedWallpapers = filteredWallpapers.slice(0, visibleWpCount);
+              const remainingCount = filteredWallpapers.length - displayedWallpapers.length;
 
-                    {!wp.isPreset && (
-                      <button
-                        type="button"
-                        title="Delete custom wallpaper"
-                        disabled={isSubmitting || Boolean(deletingWpId) || isUploadingWp}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteWallpaper(wp.id, wp.name);
-                        }}
-                        className="absolute top-1.5 right-1.5 rounded-md bg-slate-950/80 p-1 text-rose-300 opacity-0 transition group-hover:opacity-100 hover:bg-rose-500 hover:text-white disabled:opacity-50"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
-                    )}
+              return (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950/60 p-1 text-[11px]">
+                      {(
+                        [
+                          ['all', `All (${form.wallpapers.length})`],
+                          ['image', `Images (${imageCount})`],
+                          ['video', `Videos (${videoCount})`],
+                        ] as const
+                      ).map(([filterKey, label]) => (
+                        <button
+                          key={filterKey}
+                          type="button"
+                          onClick={() => {
+                            setWpFilter(filterKey);
+                            setVisibleWpCount(9);
+                          }}
+                          className={`rounded-md px-2.5 py-1 font-medium transition ${
+                            wpFilter === filterKey
+                              ? 'bg-sky-500/20 text-sky-300'
+                              : 'text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <span className="font-mono text-[10px] text-slate-400">
+                      Hover videos to preview · Showing {displayedWallpapers.length} of{' '}
+                      {filteredWallpapers.length}
+                    </span>
                   </div>
-                );
-              })}
-            </div>
+
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {displayedWallpapers.map((wp) => {
+                      const isActive = wp.id === form.activeWallpaperId;
+                      const isVideo = isVideoMediaUrl(wp.url, wp.mediaType);
+                      const isGif = isGifMediaUrl(wp.url);
+                      const sizeLabel = !wp.isPreset ? formatWallpaperSize(wp.sizeBytes) : '';
+                      return (
+                        <div
+                          key={wp.id}
+                          onClick={() =>
+                            !isSubmitting && setForm((p) => ({ ...p, activeWallpaperId: wp.id }))
+                          }
+                          style={{ contentVisibility: 'auto', containIntrinsicSize: '160px 96px' }}
+                          className={`group relative cursor-pointer overflow-hidden rounded-xl border transition ${
+                            isActive
+                              ? 'border-sky-400 ring-2 ring-sky-400/40'
+                              : 'border-slate-800 hover:border-slate-600'
+                          }`}
+                        >
+                          <WallpaperThumbnail
+                            url={wp.url}
+                            name={wp.name}
+                            mediaType={wp.mediaType}
+                            heightClass="h-24"
+                          />
+                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/15 to-transparent" />
+                          {(isVideo || isGif) && (
+                            <span className="pointer-events-none absolute top-1.5 left-1.5 rounded bg-sky-500/85 px-1.5 py-0.5 font-mono text-[9px] font-bold text-slate-950">
+                              {isVideo ? 'VIDEO' : 'GIF'}
+                            </span>
+                          )}
+                          <div className="pointer-events-none absolute right-2 bottom-1.5 left-2 flex items-center justify-between gap-1.5">
+                            <span
+                              className="min-w-0 flex-1 truncate text-[11px] font-medium"
+                              style={{
+                                color: '#ffffff',
+                                textShadow: '0 1px 3px rgba(0,0,0,0.85)',
+                              }}
+                            >
+                              {wp.name}
+                            </span>
+                            <div className="flex shrink-0 items-center gap-1">
+                              {sizeLabel && (
+                                <span
+                                  className="rounded bg-black/65 px-1.5 py-0.5 font-mono text-[9px] font-semibold backdrop-blur-sm"
+                                  style={{ color: '#e2e8f0' }}
+                                >
+                                  {sizeLabel}
+                                </span>
+                              )}
+                              {isActive && (
+                                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-sky-500 text-slate-950">
+                                  <Check className="h-2.5 w-2.5 stroke-[3]" />
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {!wp.isPreset && (
+                            <button
+                              type="button"
+                              title="Delete custom wallpaper"
+                              disabled={isSubmitting || Boolean(deletingWpId) || isUploadingWp}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteWallpaper(wp.id, wp.name);
+                              }}
+                              className="absolute top-1.5 right-1.5 rounded-md bg-slate-950/80 p-1 text-rose-300 opacity-0 transition group-hover:opacity-100 hover:bg-rose-500 hover:text-white disabled:opacity-50"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {remainingCount > 0 && (
+                    <div className="flex items-center justify-center gap-2 pt-1">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setVisibleWpCount((c) => c + 9)}
+                      >
+                        Load More ({Math.min(9, remainingCount)} of {remainingCount} remaining)
+                      </Button>
+                      {remainingCount > 9 && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setVisibleWpCount(filteredWallpapers.length)}
+                        >
+                          Show All
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </Card>
+          )}
 
           {/* 2. Dock Style & Position Section */}
+          {activeSection === 'dock' && (
           <Card variant="admin" padding="lg" className="space-y-4">
             <div className="flex items-center gap-2 text-sm font-semibold text-sky-400">
               <LayoutGrid className="h-4 w-4" />
@@ -671,8 +812,10 @@ export const AppearanceManager: React.FC = () => {
               }
             />
           </Card>
+          )}
 
           {/* 3. Top Bar Style & System Widgets */}
+          {activeSection === 'topBar' && (
           <Card variant="admin" padding="lg" className="space-y-4">
             <div className="flex items-center gap-2 text-sm font-semibold text-sky-400">
               <PanelTop className="h-4 w-4" />
@@ -886,8 +1029,10 @@ export const AppearanceManager: React.FC = () => {
               />
             </div>
           </Card>
+          )}
 
           {/* 4. Terminal Theme Controls */}
+          {activeSection === 'terminal' && (
           <Card variant="admin" padding="lg" className="space-y-4">
             <div className="flex items-center gap-2 text-sm font-semibold text-sky-400">
               <Palette className="h-4 w-4" />
@@ -1073,8 +1218,10 @@ export const AppearanceManager: React.FC = () => {
               </div>
             </div>
           </Card>
+          )}
 
           {/* 5. Identity & Prompt Settings */}
+          {activeSection === 'prompt' && (
           <Card variant="admin" padding="lg" className="space-y-4">
             <div className="flex items-center gap-2 text-sm font-semibold text-sky-400">
               <Terminal className="h-4 w-4" />
@@ -1139,8 +1286,10 @@ export const AppearanceManager: React.FC = () => {
               />
             </div>
           </Card>
+          )}
 
           {/* 6. Section Visibility Toggles */}
+          {activeSection === 'visibility' && (
           <Card variant="admin" padding="lg" className="space-y-4">
             <div className="flex items-center gap-2 text-sm font-semibold text-sky-400">
               <Eye className="h-4 w-4" />
@@ -1174,6 +1323,7 @@ export const AppearanceManager: React.FC = () => {
               ))}
             </div>
           </Card>
+          )}
 
           <div className="flex justify-end">
             <Button
@@ -1189,9 +1339,16 @@ export const AppearanceManager: React.FC = () => {
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Sticky Live Desktop Preview */}
-        <div className="order-first sticky top-0 z-10 self-start lg:order-last lg:top-4 lg:col-span-5">
-          <Card variant="admin" padding="md">
+        {/* 3. Full-Width Sticky Bottom Live Desktop Preview */}
+        <div
+          className="sticky -bottom-4 z-20 w-full pt-2 pb-1 sm:-bottom-6 lg:-bottom-8"
+          style={{ backgroundColor: 'var(--admin-bg)' }}
+        >
+          <Card
+            variant="admin"
+            padding="none"
+            className="h-[380px] w-full overflow-hidden sm:h-[460px] lg:h-[540px]"
+          >
             <DesktopLivePreview config={form} />
           </Card>
         </div>

@@ -11,13 +11,16 @@ interface BaseFieldProps {
 
 export interface InputProps
   extends React.InputHTMLAttributes<HTMLInputElement>,
-    BaseFieldProps {}
+    BaseFieldProps {
+  rightSlot?: React.ReactNode;
+}
 
 export const Input: React.FC<InputProps> = ({
   label,
   error,
   helperText,
   required,
+  rightSlot,
   className = '',
   id,
   readOnly,
@@ -34,20 +37,27 @@ export const Input: React.FC<InputProps> = ({
           {required && <span className="ml-1 text-rose-400">*</span>}
         </label>
       )}
-      <input
-        id={inputId}
-        readOnly={readOnly}
-        disabled={disabled}
-        aria-invalid={Boolean(error)}
-        className={`w-full rounded-lg border bg-slate-950/75 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 transition focus:outline-none focus:ring-2 ${
-          error
-            ? 'border-rose-500/70 focus:border-rose-400 focus:ring-rose-500/25'
-            : 'border-slate-700/80 focus:border-sky-400 focus:ring-sky-500/25'
-        } ${
-          readOnly || disabled ? 'cursor-not-allowed opacity-65' : ''
-        } ${className}`}
-        {...rest}
-      />
+      <div className="relative">
+        <input
+          id={inputId}
+          readOnly={readOnly}
+          disabled={disabled}
+          aria-invalid={Boolean(error)}
+          className={`w-full rounded-lg border bg-slate-950/75 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 transition focus:outline-none focus:ring-2 ${
+            rightSlot ? 'pr-10' : ''
+          } ${
+            error
+              ? 'border-rose-500/70 focus:border-rose-400 focus:ring-rose-500/25'
+              : 'border-slate-700/80 focus:border-sky-400 focus:ring-sky-500/25'
+          } ${
+            readOnly || disabled ? 'cursor-not-allowed opacity-65' : ''
+          } ${className}`}
+          {...rest}
+        />
+        {rightSlot && (
+          <div className="absolute inset-y-0 right-0 flex items-center pr-2">{rightSlot}</div>
+        )}
+      </div>
       {error ? (
         <p className="text-xs font-medium text-rose-400">{error}</p>
       ) : (
