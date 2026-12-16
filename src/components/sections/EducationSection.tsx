@@ -27,7 +27,7 @@ export const EducationSection: React.FC<EducationSectionProps> = ({ education })
         </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className={`grid grid-cols-1 gap-4 ${education.length > 1 ? 'md:grid-cols-2' : ''}`}>
         {education.map((edu) => (
           <Card key={edu._id} variant="terminal" padding="md" hoverable>
             <div className="flex items-start gap-3">

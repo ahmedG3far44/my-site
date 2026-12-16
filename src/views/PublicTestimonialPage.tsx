@@ -329,7 +329,6 @@ export const PublicTestimonialPage: React.FC = () => {
               </span>
             )}
             <div>
-              <p className="font-mono text-xs text-sky-400">// TESTIMONIAL_INVITATION</p>
               <h1 className="text-xl font-bold text-white sm:text-2xl">
                 Write a Recommendation or Feedback for {inviteInfo.ownerName}
               </h1>
