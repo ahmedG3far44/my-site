@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { NextRequest, NextResponse } from 'next/server';
+import { cloudinary, isCloudinaryConfigured } from '@/config/cloudinary';
 import { ensureUploadSubdir } from '@/lib/uploads';
 import { handleApiError } from '@/lib/api';
 
@@ -63,15 +64,12 @@ export async function POST(req: NextRequest) {
       ? rawExt
       : allowedExts?.[0] || '.pdf';
 
-    const quotationBriefsDir = ensureUploadSubdir('quotations', 'briefs');
     const safeBase = path
       .basename(file.name || 'project-brief', rawExt || ext)
       .replace(/[^a-zA-Z0-9_-]+/g, '-')
       .slice(0, 48);
     const safeName = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}-${safeBase || 'brief'}${ext}`;
-    const destination = path.join(quotationBriefsDir, safeName);
     const buffer = Buffer.from(await file.arrayBuffer());
-    await fs.promises.writeFile(destination, buffer);
 
     const resolvedMime =
       ext === '.pdf'
@@ -79,6 +77,49 @@ export async function POST(req: NextRequest) {
         : ext === '.doc'
           ? 'application/msword'
           : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+    if (isCloudinaryConfigured) {
+      const result = await new Promise<{ secure_url: string; bytes: number }>(
+        (resolve, reject) => {
+          const stream = cloudinary.uploader.upload_stream(
+            {
+              folder: 'terminal-portfolio/quotation-briefs',
+              resource_type: 'raw',
+              public_id: safeName,
+            },
+            (err, uploadResult) => {
+              if (err || !uploadResult) {
+                reject(err || new Error('Cloudinary brief upload failed'));
+              } else {
+                resolve({
+                  secure_url: uploadResult.secure_url,
+                  bytes: uploadResult.bytes,
+                });
+              }
+            }
+          );
+          stream.end(buffer);
+        }
+      );
+
+      return NextResponse.json(
+        {
+          success: true,
+          message: 'Project brief document uploaded.',
+          data: {
+            url: result.secure_url,
+            fileName: file.name || safeName,
+            mimeType: resolvedMime,
+            bytes: result.bytes || file.size,
+          },
+        },
+        { status: 201 }
+      );
+    }
+
+    const quotationBriefsDir = ensureUploadSubdir('quotations', 'briefs');
+    const destination = path.join(quotationBriefsDir, safeName);
+    await fs.promises.writeFile(destination, buffer);
 
     return NextResponse.json(
       {

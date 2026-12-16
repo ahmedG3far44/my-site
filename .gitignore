@@ -18,8 +18,8 @@ env/prod/*.env
 !env/*.env.example
 !env/prod/*.env.example
 
-# Local uploads
-uploads/
+# Local uploads (root folder only — keep src/app/api/uploads and src/app/uploads tracked!)
+/uploads/
 
 # Vercel
 .vercel
