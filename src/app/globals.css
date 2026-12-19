@@ -410,6 +410,39 @@ body {
   animation: shrink-bar 5s linear forwards;
 }
 
+/* Windows 11 Boot Screen ProgressRing (fixed-color OS boot loader) */
+@keyframes win11-spinner-rotate {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes win11-spinner-arc {
+  0% {
+    stroke-dasharray: 1, 120;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 74, 120;
+    stroke-dashoffset: -24;
+  }
+  100% {
+    stroke-dasharray: 1, 120;
+    stroke-dashoffset: -113;
+  }
+}
+
+.win11-spinner-svg {
+  animation: win11-spinner-rotate 1.9s linear infinite;
+}
+
+.win11-spinner-circle {
+  animation: win11-spinner-arc 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 /* =========================================================================
    ADMIN DASHBOARD DYNAMIC DB THEME (Scoped strictly to .admin-shell)
    Applies across all Admin pages, sidebar, cards, inputs, buttons & modals

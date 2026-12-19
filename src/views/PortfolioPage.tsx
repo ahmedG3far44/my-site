@@ -10,11 +10,43 @@ import { BottomDock } from '../components/desktop/BottomDock';
 import { TerminalWindow } from '../components/terminal/TerminalWindow';
 import { LoadingSpinner } from '../components/ui';
 
+const INITIAL_BOOT_MIN_MS = 1800;
+const INITIAL_BOOT_FADE_MS = 500;
+let hasCompletedInitialBoot = false;
+
 export const PortfolioPage: React.FC = () => {
   const { data, isLoading } = usePortfolio();
   const [terminalMinimized, setTerminalMinimized] = useState(false);
+  const [bootPhase, setBootPhase] = useState<'booting' | 'fading' | 'done'>(() =>
+    hasCompletedInitialBoot ? 'done' : 'booting'
+  );
+  const [minBootElapsed, setMinBootElapsed] = useState(() => hasCompletedInitialBoot);
 
   const [activeSection, setActiveSection] = useState<SectionId>('about');
+
+  useEffect(() => {
+    if (bootPhase !== 'booting') return;
+    const timer = window.setTimeout(() => {
+      setMinBootElapsed(true);
+    }, INITIAL_BOOT_MIN_MS);
+    return () => window.clearTimeout(timer);
+  }, [bootPhase]);
+
+  useEffect(() => {
+    if (bootPhase !== 'booting') return;
+    if (!isLoading && minBootElapsed) {
+      hasCompletedInitialBoot = true;
+      setBootPhase('fading');
+    }
+  }, [bootPhase, isLoading, minBootElapsed]);
+
+  useEffect(() => {
+    if (bootPhase !== 'fading') return;
+    const timer = window.setTimeout(() => {
+      setBootPhase('done');
+    }, INITIAL_BOOT_FADE_MS);
+    return () => window.clearTimeout(timer);
+  }, [bootPhase]);
 
   useEffect(() => {
     const prefs = loadLocalTerminalPrefs();
@@ -52,7 +84,14 @@ export const PortfolioPage: React.FC = () => {
 
   return (
     <>
-      {isLoading && <LoadingSpinner fullScreen variant="terminal" label="Booting Portfolio OS..." />}
+      {bootPhase !== 'done' && (
+        <LoadingSpinner
+          fullScreen
+          variant="terminal"
+          label="Booting Portfolio OS..."
+          fadingOut={bootPhase === 'fading'}
+        />
+      )}
       <DesktopShell
         terminalMinimized={terminalMinimized}
         onRestoreTerminal={() => setTerminalMinimized(false)}
