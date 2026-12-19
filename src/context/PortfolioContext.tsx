@@ -9,6 +9,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { usePathname } from 'next/navigation';
 import {
   DockConfig,
   PortfolioBundle,
@@ -116,19 +117,47 @@ function normalizeConfig(raw?: Partial<SiteConfig>): SiteConfig {
   };
 }
 
-function buildInitialPortfolioData(): PortfolioBundle {
+function buildInitialPortfolioData(initialData?: PortfolioBundle): PortfolioBundle {
+  if (initialData) {
+    return {
+      ...DEFAULT_PORTFOLIO_DATA,
+      ...initialData,
+      config: normalizeConfig(initialData.config),
+      about: {
+        ...DEFAULT_PORTFOLIO_DATA.about,
+        ...(initialData.about || {}),
+        tools: Array.isArray(initialData.about?.tools)
+          ? initialData.about.tools
+          : DEFAULT_PORTFOLIO_DATA.about.tools,
+        customTools: Array.isArray(initialData.about?.customTools)
+          ? initialData.about.customTools
+          : [],
+      },
+      experiences: initialData.experiences || [],
+      projects: initialData.projects || [],
+      skills: initialData.skills || [],
+      education: initialData.education || [],
+      testimonials: initialData.testimonials || [],
+      contact: initialData.contact || DEFAULT_PORTFOLIO_DATA.contact,
+    };
+  }
+
   return {
     ...DEFAULT_PORTFOLIO_DATA,
     config: normalizeConfig(DEFAULT_PORTFOLIO_DATA.config),
   };
 }
 
-export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const PortfolioProvider: React.FC<{
+  children: React.ReactNode;
+  initialData?: PortfolioBundle;
+}> = ({ children, initialData }) => {
+  const pathname = usePathname();
   const { isAuthenticated, user } = useAuth();
   const isAuthorizedAdmin = Boolean(isAuthenticated && user?.role === 'admin');
 
-  const [data, setData] = useState<PortfolioBundle>(buildInitialPortfolioData);
-  const [isLoading, setIsLoading] = useState(true);
+  const [data, setData] = useState<PortfolioBundle>(() => buildInitialPortfolioData(initialData));
+  const [isLoading, setIsLoading] = useState(!initialData);
   const [isSyncingAppearance, setIsSyncingAppearance] = useState(false);
   const [appearanceSyncError, setAppearanceSyncError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -347,10 +376,13 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     applyThemeCssVariables(activeTheme);
   }, [activeTheme]);
 
-  // Apply SEO meta tags, browser tab title & favicon whenever SEO config loads or changes
+  // Apply homepage SEO meta tags only on "/" so dedicated pages (/projects, /projects/[slug])
+  // preserve their own server-generated title, description, keywords, canonical & OG metadata.
   useEffect(() => {
-    applySeoMetadata(data.config.seo);
-  }, [data.config.seo]);
+    if (pathname === '/') {
+      applySeoMetadata(data.config.seo);
+    }
+  }, [data.config.seo, pathname]);
 
   const updateLocalTheme = useCallback(
     (patch: Partial<TerminalTheme>) => {

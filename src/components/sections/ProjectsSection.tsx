@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
@@ -88,7 +89,13 @@ const ProjectCard: React.FC<ProjectCardProps> = ({ project, onSelect, compact = 
               compact ? 'text-sm sm:text-base' : 'text-base sm:text-lg'
             }`}
           >
-            {project.title}
+            <Link
+              href={`/projects/${project.slug}`}
+              onClick={(e) => e.stopPropagation()}
+              className="hover:underline"
+            >
+              {project.title}
+            </Link>
           </h3>
           <p className="line-clamp-2 text-xs leading-relaxed opacity-75 sm:text-[13px]">
             {project.summary}
@@ -113,10 +120,14 @@ const ProjectCard: React.FC<ProjectCardProps> = ({ project, onSelect, compact = 
 
         {/* Footer Action Bar */}
         <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3 font-mono text-xs">
-          <span className="inline-flex items-center gap-1 font-semibold terminal-accent-text">
+          <Link
+            href={`/projects/${project.slug}`}
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex items-center gap-1 font-semibold terminal-accent-text hover:underline"
+          >
             <span>View case study</span>
             <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-          </span>
+          </Link>
 
           <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
             {project.repoUrl && (
@@ -389,6 +400,11 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({ projects }) =>
           </div>
 
           <div className="flex items-center gap-2">
+            <Link href={`/projects/${selectedProject.slug}`}>
+              <Button variant="outline" size="sm" leftIcon={<ArrowUpRight className="h-3.5 w-3.5" />}>
+                Full Page
+              </Button>
+            </Link>
             {selectedProject.repoUrl && (
               <a href={selectedProject.repoUrl} target="_blank" rel="noopener noreferrer">
                 <Button variant="secondary" size="sm" leftIcon={<Github className="h-3.5 w-3.5" />}>
@@ -596,11 +612,20 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({ projects }) =>
   // DEFAULT PROJECTS GRID LIST
   return (
     <div ref={rootRef} className="space-y-4">
-      <div className="flex items-center justify-between border-b border-white/10 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
         <h2 className="text-xl font-bold">Projects &amp; Case Studies</h2>
-        <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 font-mono text-xs opacity-75">
-          {projects.length} {projects.length === 1 ? 'project' : 'projects'}
-        </span>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/projects"
+            className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-3 py-1 font-mono text-xs transition hover:border-[var(--terminal-accent)]/50 hover:text-[var(--terminal-accent)]"
+          >
+            <span>All Pages</span>
+            <ArrowUpRight className="h-3 w-3" />
+          </Link>
+          <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 font-mono text-xs opacity-75">
+            {projects.length} {projects.length === 1 ? 'project' : 'projects'}
+          </span>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">

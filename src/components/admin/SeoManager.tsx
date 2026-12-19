@@ -51,6 +51,8 @@ const seoFormSchema = z.object({
   robots: z.enum(['index, follow', 'noindex, nofollow', 'index, nofollow', 'noindex, follow']),
   twitterCard: z.enum(['summary', 'summary_large_image']),
   twitterHandle: z.string().trim().max(50),
+  googleSiteVerification: z.string().trim().max(200).optional().default(''),
+  bingSiteVerification: z.string().trim().max(200).optional().default(''),
 });
 
 export const SeoManager: React.FC = () => {
@@ -510,6 +512,61 @@ export const SeoManager: React.FC = () => {
                 error={fieldErrors.twitterHandle}
                 onChange={(e) => setForm((p) => ({ ...p, twitterHandle: e.target.value }))}
               />
+            </div>
+          </Card>
+
+          {/* 4. Search Engine Verification & AI/LLM Indexing Endpoints */}
+          <Card variant="admin" padding="lg" className="space-y-4">
+            <div className="flex items-center gap-2 text-sm font-semibold text-sky-400">
+              <Search className="h-4 w-4" />
+              Google / Bing Verification &amp; AI Search Endpoints
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Input
+                label="Google Search Console Verification Code"
+                placeholder="Paste content token from google-site-verification"
+                value={form.googleSiteVerification || ''}
+                readOnly={isSubmitting}
+                disabled={isSubmitting}
+                error={fieldErrors.googleSiteVerification}
+                onChange={(e) =>
+                  setForm((p) => ({ ...p, googleSiteVerification: e.target.value }))
+                }
+              />
+              <Input
+                label="Bing / Copilot Webmaster Verification Code"
+                placeholder="Paste content token from msvalidate.01"
+                value={form.bingSiteVerification || ''}
+                readOnly={isSubmitting}
+                disabled={isSubmitting}
+                error={fieldErrors.bingSiteVerification}
+                onChange={(e) => setForm((p) => ({ ...p, bingSiteVerification: e.target.value }))}
+              />
+            </div>
+
+            <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 text-xs text-slate-300">
+              <p className="font-semibold text-white">Live Search &amp; AI Crawler Endpoints</p>
+              <p className="mt-1 text-[11px] text-slate-400">
+                Submit your sitemap in Google Search Console &amp; Bing Webmaster Tools. AI engines
+                (ChatGPT, Gemini, Perplexity, Claude) automatically discover your structured pages
+                and <code className="text-sky-300">/llms.txt</code>.
+              </p>
+              <div className="mt-2.5 flex flex-wrap gap-2 font-mono text-[11px]">
+                {['/sitemap.xml', '/robots.txt', '/llms.txt', '/llms-full.txt', '/projects'].map(
+                  (ep) => (
+                    <a
+                      key={ep}
+                      href={ep}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-md border border-sky-400/30 bg-sky-500/10 px-2.5 py-1 text-sky-300 transition hover:bg-sky-500/20"
+                    >
+                      {ep}
+                    </a>
+                  )
+                )}
+              </div>
             </div>
           </Card>
         </div>

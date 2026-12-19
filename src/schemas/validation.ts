@@ -32,6 +32,8 @@ export const seoConfigSchema = z.object({
     .default('index, follow'),
   twitterCard: z.enum(['summary', 'summary_large_image']).default('summary_large_image'),
   twitterHandle: z.string().trim().max(50).default(''),
+  googleSiteVerification: z.string().trim().max(200).optional().default(''),
+  bingSiteVerification: z.string().trim().max(200).optional().default(''),
 });
 
 export const siteConfigSchema = z.object({
@@ -210,6 +212,9 @@ export const projectSchema = z.object({
   featured: z.boolean().default(false),
   year: z.string().trim().max(20).default('2026'),
   order: z.number().int().min(0).optional(),
+  seoTitle: z.string().trim().max(120).optional().default(''),
+  seoDescription: z.string().trim().max(320).optional().default(''),
+  seoKeywords: z.array(z.string().trim().min(1).max(60)).max(30).optional().default([]),
 });
 
 export const skillGroupSchema = z.object({

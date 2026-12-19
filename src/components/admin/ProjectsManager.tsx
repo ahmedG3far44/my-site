@@ -56,6 +56,9 @@ const projectFormSchema = z.object({
   techTags: z.array(z.string().trim().min(1)).min(1, 'Add at least one tech tag'),
   liveUrl: z.string().trim().default(''),
   repoUrl: z.string().trim().default(''),
+  seoTitle: z.string().trim().max(120).optional().default(''),
+  seoDescription: z.string().trim().max(320).optional().default(''),
+  seoKeywords: z.array(z.string().trim().min(1).max(60)).max(30).optional().default([]),
 });
 
 interface ProjectDraft {
@@ -69,6 +72,9 @@ interface ProjectDraft {
   techTagsText: string;
   liveUrl: string;
   repoUrl: string;
+  seoTitle: string;
+  seoDescription: string;
+  seoKeywordsText: string;
 }
 
 const emptyDraft = (): ProjectDraft => ({
@@ -82,6 +88,9 @@ const emptyDraft = (): ProjectDraft => ({
   techTagsText: 'React 19, TypeScript, TailwindCSS v4',
   liveUrl: '',
   repoUrl: '',
+  seoTitle: '',
+  seoDescription: '',
+  seoKeywordsText: '',
 });
 
 const slugify = (text: string) =>
@@ -126,6 +135,9 @@ export const ProjectsManager: React.FC = () => {
       techTagsText: item.techTags.join(', '),
       liveUrl: item.liveUrl || '',
       repoUrl: item.repoUrl || '',
+      seoTitle: item.seoTitle || '',
+      seoDescription: item.seoDescription || '',
+      seoKeywordsText: (item.seoKeywords || []).join(', '),
     });
     setModalError(null);
     setFieldErrors({});
@@ -144,6 +156,11 @@ export const ProjectsManager: React.FC = () => {
       .map((s) => s.trim())
       .filter(Boolean);
 
+    const seoKeywords = draft.seoKeywordsText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
     const payload = {
       title: draft.title,
       slug: draft.slug || slugify(draft.title),
@@ -155,6 +172,9 @@ export const ProjectsManager: React.FC = () => {
       techTags,
       liveUrl: draft.liveUrl,
       repoUrl: draft.repoUrl,
+      seoTitle: draft.seoTitle,
+      seoDescription: draft.seoDescription,
+      seoKeywords,
     };
 
     const parsed = projectFormSchema.safeParse(payload);
@@ -365,6 +385,15 @@ export const ProjectsManager: React.FC = () => {
                     >
                       <ArrowDown className="h-3.5 w-3.5" />
                     </Button>
+                    <a
+                      href={`/projects/${project.slug}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Open Dedicated SEO Page"
+                      className="rounded px-1.5 py-1 font-mono text-[11px] text-sky-400 transition hover:bg-sky-500/15"
+                    >
+                      /projects/{project.slug}
+                    </a>
                     {project.liveUrl && (
                       <a
                         href={project.liveUrl}
@@ -582,6 +611,54 @@ export const ProjectsManager: React.FC = () => {
               disabled={isSubmitting}
               error={fieldErrors.repoUrl}
               onChange={(e) => setDraft((p) => ({ ...p, repoUrl: e.target.value }))}
+            />
+          </div>
+
+          {/* Dedicated Project Page SEO Overrides (Auto-derived if left blank) */}
+          <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+            <div>
+              <p className="text-xs font-semibold text-sky-400">
+                Dedicated Page SEO Metadata (Optional)
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-400">
+                Every project automatically gets its own indexed page at{' '}
+                <code className="text-sky-300">/projects/{draft.slug || 'your-slug'}</code>. Leave
+                blank to auto-generate optimal SEO metadata from title, summary, content &amp; tags.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Input
+                label="Custom SEO Title"
+                placeholder={
+                  draft.title ? `${draft.title} — Case Study` : 'Auto-generated from project title'
+                }
+                value={draft.seoTitle}
+                readOnly={isSubmitting}
+                disabled={isSubmitting}
+                error={fieldErrors.seoTitle}
+                onChange={(e) => setDraft((p) => ({ ...p, seoTitle: e.target.value }))}
+              />
+              <Input
+                label="Custom SEO Keywords (comma-separated)"
+                placeholder="e.g. Next.js SaaS, e-commerce architecture, Node.js"
+                value={draft.seoKeywordsText}
+                readOnly={isSubmitting}
+                disabled={isSubmitting}
+                error={fieldErrors.seoKeywords}
+                onChange={(e) => setDraft((p) => ({ ...p, seoKeywordsText: e.target.value }))}
+              />
+            </div>
+
+            <Textarea
+              label="Custom Meta Description (120–160 chars recommended)"
+              placeholder="Leave blank to auto-generate from summary & case study content..."
+              rows={2}
+              value={draft.seoDescription}
+              readOnly={isSubmitting}
+              disabled={isSubmitting}
+              error={fieldErrors.seoDescription}
+              onChange={(e) => setDraft((p) => ({ ...p, seoDescription: e.target.value }))}
             />
           </div>
 

@@ -20,6 +20,9 @@ export interface IProject extends Document {
   featured: boolean;
   year: string;
   order: number;
+  seoTitle?: string;
+  seoDescription?: string;
+  seoKeywords?: string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -48,6 +51,9 @@ const ProjectSchema = new Schema<IProject>(
     featured: { type: Boolean, default: false },
     year: { type: String, default: '2026' },
     order: { type: Number, default: 0 },
+    seoTitle: { type: String, default: '', trim: true },
+    seoDescription: { type: String, default: '', trim: true },
+    seoKeywords: { type: [String], default: [] },
   },
   { timestamps: true }
 );

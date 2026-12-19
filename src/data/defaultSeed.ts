@@ -50,6 +50,8 @@ export const DEFAULT_SEO_CONFIG: SeoConfig = {
   robots: 'index, follow',
   twitterCard: 'summary_large_image',
   twitterHandle: '',
+  googleSiteVerification: '',
+  bingSiteVerification: '',
 };
 
 export const DOCK_STYLE_PRESETS: {

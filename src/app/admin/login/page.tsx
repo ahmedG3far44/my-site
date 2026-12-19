@@ -1,7 +1,16 @@
 import { Suspense } from 'react';
+import type { Metadata } from 'next';
 import { AdminLoginPage } from '@/views/admin/AdminLoginPage';
 import { LoadingSpinner } from '@/components/ui';
 import { env } from '@/config/env';
+
+export const metadata: Metadata = {
+  title: 'Admin Login',
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 export default function AdminLoginRoutePage() {
   const isDevelopment = process.env.NODE_ENV === 'development';

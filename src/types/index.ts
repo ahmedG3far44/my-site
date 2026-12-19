@@ -93,6 +93,8 @@ export interface SeoConfig {
   robots: SeoRobotsDirective;
   twitterCard: SeoTwitterCard;
   twitterHandle: string;
+  googleSiteVerification?: string;
+  bingSiteVerification?: string;
 }
 
 export interface SiteConfig {
@@ -175,6 +177,9 @@ export interface ProjectItem {
   featured: boolean;
   year: string;
   order: number;
+  seoTitle?: string;
+  seoDescription?: string;
+  seoKeywords?: string[];
 }
 
 export interface SkillEntry {

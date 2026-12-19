@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { ensureDatabaseReady } from '@/config/db';
 import { Project } from '@/models/Project';
 import { projectSchema } from '@/schemas/validation';
@@ -44,6 +45,12 @@ export async function PUT(
     if (!updated) {
       return NextResponse.json({ success: false, message: 'Project not found.' }, { status: 404 });
     }
+    revalidatePath('/', 'layout');
+    revalidatePath('/projects');
+    revalidatePath(`/projects/${updated.slug}`);
+    revalidatePath('/sitemap.xml');
+    revalidatePath('/llms.txt');
+    revalidatePath('/llms-full.txt');
     return NextResponse.json({ success: true, message: 'Project updated.', data: updated });
   } catch (err) {
     return handleApiError(err);
@@ -66,6 +73,12 @@ export async function DELETE(
     if (!deleted) {
       return NextResponse.json({ success: false, message: 'Project not found.' }, { status: 404 });
     }
+    revalidatePath('/', 'layout');
+    revalidatePath('/projects');
+    revalidatePath(`/projects/${deleted.slug}`);
+    revalidatePath('/sitemap.xml');
+    revalidatePath('/llms.txt');
+    revalidatePath('/llms-full.txt');
     return NextResponse.json({ success: true, message: 'Project deleted.', data: deleted });
   } catch (err) {
     return handleApiError(err);

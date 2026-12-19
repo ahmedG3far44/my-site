@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { ensureDatabaseReady } from '@/config/db';
 import { Project } from '@/models/Project';
 import { projectSchema } from '@/schemas/validation';
@@ -31,6 +32,13 @@ export async function POST(req: NextRequest) {
       ...parsed.data,
       order: parsed.data.order ?? count,
     });
+
+    revalidatePath('/', 'layout');
+    revalidatePath('/projects');
+    revalidatePath(`/projects/${created.slug}`);
+    revalidatePath('/sitemap.xml');
+    revalidatePath('/llms.txt');
+    revalidatePath('/llms-full.txt');
 
     return NextResponse.json(
       { success: true, message: 'Project created.', data: created },

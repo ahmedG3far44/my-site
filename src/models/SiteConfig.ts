@@ -57,6 +57,8 @@ export interface ISeoConfig {
   robots: 'index, follow' | 'noindex, nofollow' | 'index, nofollow' | 'noindex, follow';
   twitterCard: 'summary' | 'summary_large_image';
   twitterHandle: string;
+  googleSiteVerification?: string;
+  bingSiteVerification?: string;
 }
 
 export interface ISiteConfig extends Document {
@@ -202,6 +204,8 @@ const SiteConfigSchema = new Schema<ISiteConfig>(
         default: 'summary_large_image',
       },
       twitterHandle: { type: String, default: '' },
+      googleSiteVerification: { type: String, default: '' },
+      bingSiteVerification: { type: String, default: '' },
     },
     activeWallpaperId: { type: String, default: 'preset-aurora' },
     wallpapers: { type: [WallpaperSchema], default: [] },

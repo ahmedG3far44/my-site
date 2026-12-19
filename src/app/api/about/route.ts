@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { ensureDatabaseReady } from '@/config/db';
 import { About } from '@/models/About';
 import { aboutSchema } from '@/schemas/validation';
@@ -50,6 +51,10 @@ export async function PUT(req: NextRequest) {
         strict: false,
       }
     );
+
+    revalidatePath('/', 'layout');
+    revalidatePath('/llms.txt');
+    revalidatePath('/llms-full.txt');
 
     return NextResponse.json({
       success: true,

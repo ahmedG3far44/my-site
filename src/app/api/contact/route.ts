@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { ensureDatabaseReady } from '@/config/db';
 import { ContactInfo } from '@/models/Contact';
 import { contactInfoSchema } from '@/schemas/validation';
@@ -31,6 +32,10 @@ export async function PUT(req: NextRequest) {
       upsert: true,
       runValidators: true,
     });
+    revalidatePath('/', 'layout');
+    revalidatePath('/llms.txt');
+    revalidatePath('/llms-full.txt');
+
     return NextResponse.json({
       success: true,
       message: 'Contact information updated.',
