@@ -23,7 +23,6 @@ export default async function HomePage() {
           {bundle.about.fullName} — {bundle.about.jobTitle}
         </h1>
         <p>{bundle.config.seo.metaDescription || bundle.about.focusOn}</p>
-        <Link href="/projects">All Projects &amp; Case Studies ({bundle.projects.length})</Link>
         <ul>
           {bundle.projects.map((project) => (
             <li key={project._id}>

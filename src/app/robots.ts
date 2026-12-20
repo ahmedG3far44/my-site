@@ -46,7 +46,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
           'Applebot-Extended',
           'DuckAssistBot',
         ],
-        allow: ['/', '/projects', '/projects/', '/llms.txt', '/llms-full.txt'],
+        allow: ['/', '/projects/', '/llms.txt', '/llms-full.txt'],
         disallow: PRIVATE_PATHS,
       },
     ],

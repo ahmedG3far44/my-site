@@ -47,7 +47,7 @@ export async function GET() {
   if (skills.length > 0) {
     lines.push('', '## Technical Skills');
     for (const group of skills) {
-      const skillList = group.skills.map((s) => `${s.name} (${s.level})`).join(', ');
+      const skillList = group.skills.map((s) => s.name).join(', ');
       lines.push(`- **${group.category}**: ${skillList}`);
     }
   }

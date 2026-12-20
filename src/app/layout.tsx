@@ -135,7 +135,11 @@ export default async function RootLayout({
   const initialData = await getServerPortfolioBundle();
 
   return (
-    <html lang="en" className={`dark ${inter.variable} ${jetbrainsMono.variable}`}>
+    <html
+      lang="en"
+      data-scroll-behavior="smooth"
+      className={`dark ${inter.variable} ${jetbrainsMono.variable}`}
+    >
       <body className="bg-slate-950 text-slate-100 antialiased">
         <Providers initialData={initialData}>{children}</Providers>
       </body>

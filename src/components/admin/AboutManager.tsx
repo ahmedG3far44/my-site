@@ -543,7 +543,11 @@ export const AboutManager: React.FC = () => {
 
                 {form.resumeUrl && (
                   <>
-                    <a href={form.resumeUrl} target="_blank" rel="noopener noreferrer">
+                    <a
+                      href={`/api/uploads/resume?url=${encodeURIComponent(form.resumeUrl)}&name=${encodeURIComponent(form.resumeFileName || 'resume.pdf')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
                       <Button
                         variant="outline"
                         size="sm"

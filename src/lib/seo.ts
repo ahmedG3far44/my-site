@@ -382,66 +382,6 @@ export function buildHomeJsonLd(bundle: ServerPortfolioPayload, siteUrl: string)
 }
 
 /**
- * Builds Schema.org JSON-LD for the `/projects` index page.
- */
-export function buildProjectsIndexJsonLd(bundle: ServerPortfolioPayload, siteUrl: string) {
-  const authorName = bundle.about.fullName || bundle.config.seo.author || 'Portfolio Author';
-  const projectsUrl = `${siteUrl}/projects`;
-
-  return {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'BreadcrumbList',
-        itemListElement: [
-          {
-            '@type': 'ListItem',
-            position: 1,
-            name: 'Home',
-            item: siteUrl,
-          },
-          {
-            '@type': 'ListItem',
-            position: 2,
-            name: 'Projects',
-            item: projectsUrl,
-          },
-        ],
-      },
-      {
-        '@type': 'CollectionPage',
-        '@id': `${projectsUrl}#collection`,
-        url: projectsUrl,
-        name: `Projects & Case Studies — ${authorName}`,
-        description: `Explore ${bundle.projects.length} full-stack software engineering projects and technical case studies built by ${authorName}.`,
-        isPartOf: { '@id': `${siteUrl}/#website` },
-        author: {
-          '@type': 'Person',
-          '@id': `${siteUrl}/#person`,
-          name: authorName,
-          url: siteUrl,
-        },
-        mainEntity: {
-          '@type': 'ItemList',
-          numberOfItems: bundle.projects.length,
-          itemListElement: bundle.projects.map((project, index) => {
-            const img = resolveProjectOgImage(project, siteUrl, bundle);
-            return {
-              '@type': 'ListItem',
-              position: index + 1,
-              url: `${siteUrl}/projects/${project.slug}`,
-              name: project.title,
-              description: project.summary,
-              ...(img ? { image: img } : {}),
-            };
-          }),
-        },
-      },
-    ],
-  };
-}
-
-/**
  * Builds rich Schema.org JSON-LD for an individual project case study page (`/projects/[slug]`).
  */
 export function buildProjectDetailJsonLd(
@@ -521,12 +461,6 @@ export function buildProjectDetailJsonLd(
       {
         '@type': 'ListItem',
         position: 2,
-        name: 'Projects',
-        item: `${siteUrl}/projects`,
-      },
-      {
-        '@type': 'ListItem',
-        position: 3,
         name: project.title,
         item: projectUrl,
       },

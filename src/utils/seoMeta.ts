@@ -1,11 +1,20 @@
 import { SeoConfig } from '../types';
 
+const CMS_SEO_ATTR = 'data-cms-seo';
+
+/**
+ * Only touches `<meta>` nodes created by this helper (`data-cms-seo="true"`).
+ * Never mutates or removes Next.js / React-managed `<head>` metadata nodes,
+ * which would otherwise detach fiber nodes and throw `removeChild` on navigation.
+ */
 function upsertMetaTag(attr: 'name' | 'property', key: string, content: string): void {
-  const selector = `meta[${attr}="${key}"]`;
+  const selector = `meta[${attr}="${key}"][${CMS_SEO_ATTR}="true"]`;
   const existing = document.head.querySelector<HTMLMetaElement>(selector);
 
   if (!content.trim()) {
-    if (existing) existing.remove();
+    if (existing && existing.parentNode) {
+      existing.parentNode.removeChild(existing);
+    }
     return;
   }
 
@@ -15,22 +24,30 @@ function upsertMetaTag(attr: 'name' | 'property', key: string, content: string):
     const meta = document.createElement('meta');
     meta.setAttribute(attr, key);
     meta.setAttribute('content', content);
+    meta.setAttribute(CMS_SEO_ATTR, 'true');
     document.head.appendChild(meta);
   }
 }
 
+/**
+ * Only touches `<link>` nodes created by this helper (`data-cms-seo="true"`).
+ * Never removes Next.js / React-managed `<link>` tags in `<head>`.
+ */
 function upsertLinkTag(rel: string, href: string, extraAttrs?: Record<string, string>): void {
-  const selector = `link[rel="${rel}"]`;
+  const selector = `link[rel="${rel}"][${CMS_SEO_ATTR}="true"]`;
   const existing = document.head.querySelector<HTMLLinkElement>(selector);
 
   if (!href.trim()) {
-    if (existing) existing.remove();
+    if (existing && existing.parentNode) {
+      existing.parentNode.removeChild(existing);
+    }
     return;
   }
 
   const link = existing || document.createElement('link');
   link.setAttribute('rel', rel);
   link.setAttribute('href', href);
+  link.setAttribute(CMS_SEO_ATTR, 'true');
 
   if (extraAttrs) {
     for (const [k, v] of Object.entries(extraAttrs)) {

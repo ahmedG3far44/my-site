@@ -25,7 +25,6 @@ const skillGroupSchema = z.object({
     .array(
       z.object({
         name: z.string().trim().min(1, 'Skill name cannot be empty'),
-        level: z.enum(['Core', 'Advanced', 'Proficient']),
       })
     )
     .min(1, 'Add at least one skill'),
@@ -37,7 +36,7 @@ export const SkillsManager: React.FC = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [category, setCategory] = useState('');
   const [icon, setIcon] = useState('Code2');
-  const [skills, setSkills] = useState<SkillEntry[]>([{ name: '', level: 'Core' }]);
+  const [skills, setSkills] = useState<SkillEntry[]>([{ name: '' }]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -50,7 +49,7 @@ export const SkillsManager: React.FC = () => {
     setEditingId(null);
     setCategory('');
     setIcon('Code2');
-    setSkills([{ name: '', level: 'Core' }]);
+    setSkills([{ name: '' }]);
     setModalError(null);
     setFieldErrors({});
     setModalOpen(true);
@@ -60,7 +59,9 @@ export const SkillsManager: React.FC = () => {
     setEditingId(group._id);
     setCategory(group.category);
     setIcon(group.icon || 'Code2');
-    setSkills(group.skills.length > 0 ? group.skills : [{ name: '', level: 'Core' }]);
+    setSkills(
+      group.skills.length > 0 ? group.skills.map((s) => ({ name: s.name })) : [{ name: '' }]
+    );
     setModalError(null);
     setFieldErrors({});
     setModalOpen(true);
@@ -271,7 +272,7 @@ export const SkillsManager: React.FC = () => {
                 size="xs"
                 disabled={isSubmitting}
                 leftIcon={<Plus className="h-3.5 w-3.5" />}
-                onClick={() => setSkills((prev) => [...prev, { name: '', level: 'Advanced' }])}
+                onClick={() => setSkills((prev) => [...prev, { name: '' }])}
               >
                 Add Skill
               </Button>
@@ -292,26 +293,6 @@ export const SkillsManager: React.FC = () => {
                         )
                       )
                     }
-                  />
-                </div>
-                <div className="w-36">
-                  <Select
-                    value={skill.level}
-                    disabled={isSubmitting}
-                    onChange={(e) =>
-                      setSkills((prev) =>
-                        prev.map((item, i) =>
-                          i === idx
-                            ? { ...item, level: e.target.value as SkillEntry['level'] }
-                            : item
-                        )
-                      )
-                    }
-                    options={[
-                      { label: 'Core', value: 'Core' },
-                      { label: 'Advanced', value: 'Advanced' },
-                      { label: 'Proficient', value: 'Proficient' },
-                    ]}
                   />
                 </div>
                 <Button

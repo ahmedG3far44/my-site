@@ -224,7 +224,6 @@ export const skillGroupSchema = z.object({
     .array(
       z.object({
         name: z.string().trim().min(1, 'Skill name is required'),
-        level: z.enum(['Core', 'Advanced', 'Proficient']).default('Advanced'),
       })
     )
     .min(1, 'Add at least one skill'),

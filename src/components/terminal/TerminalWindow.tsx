@@ -629,7 +629,11 @@ export const TerminalWindow: React.FC<TerminalWindowProps> = ({
       {/* Rich Terminal Body Output */}
       <div
         ref={bodyRef}
-        className="terminal-scroll flex-1 overflow-y-auto px-5 py-5 sm:px-7 sm:py-6"
+        className={`terminal-scroll flex-1 ${
+          activeSection === 'about' && !feedback
+            ? 'overflow-y-auto px-5 py-4 sm:px-6 sm:py-4 md:overflow-hidden'
+            : 'overflow-y-auto px-5 py-5 sm:px-7 sm:py-6'
+        }`}
       >
         {/* Optional CLI Feedback Banner (from help / ls / unknown cmd) */}
         {feedback && (

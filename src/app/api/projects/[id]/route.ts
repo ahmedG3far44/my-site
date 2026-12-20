@@ -46,7 +46,6 @@ export async function PUT(
       return NextResponse.json({ success: false, message: 'Project not found.' }, { status: 404 });
     }
     revalidatePath('/', 'layout');
-    revalidatePath('/projects');
     revalidatePath(`/projects/${updated.slug}`);
     revalidatePath('/sitemap.xml');
     revalidatePath('/llms.txt');
@@ -74,7 +73,6 @@ export async function DELETE(
       return NextResponse.json({ success: false, message: 'Project not found.' }, { status: 404 });
     }
     revalidatePath('/', 'layout');
-    revalidatePath('/projects');
     revalidatePath(`/projects/${deleted.slug}`);
     revalidatePath('/sitemap.xml');
     revalidatePath('/llms.txt');

@@ -9,7 +9,6 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { usePathname } from 'next/navigation';
 import {
   DockConfig,
   PortfolioBundle,
@@ -24,7 +23,6 @@ import {
   DEFAULT_SEO_CONFIG,
   DEFAULT_TOPBAR_CONFIG,
 } from '../data/defaultSeed';
-import { applySeoMetadata } from '../utils/seoMeta';
 import { api } from '../services/api';
 import {
   applyThemeCssVariables,
@@ -152,7 +150,6 @@ export const PortfolioProvider: React.FC<{
   children: React.ReactNode;
   initialData?: PortfolioBundle;
 }> = ({ children, initialData }) => {
-  const pathname = usePathname();
   const { isAuthenticated, user } = useAuth();
   const isAuthorizedAdmin = Boolean(isAuthenticated && user?.role === 'admin');
 
@@ -375,14 +372,6 @@ export const PortfolioProvider: React.FC<{
   useEffect(() => {
     applyThemeCssVariables(activeTheme);
   }, [activeTheme]);
-
-  // Apply homepage SEO meta tags only on "/" so dedicated pages (/projects, /projects/[slug])
-  // preserve their own server-generated title, description, keywords, canonical & OG metadata.
-  useEffect(() => {
-    if (pathname === '/') {
-      applySeoMetadata(data.config.seo);
-    }
-  }, [data.config.seo, pathname]);
 
   const updateLocalTheme = useCallback(
     (patch: Partial<TerminalTheme>) => {

@@ -184,7 +184,6 @@ export interface ProjectItem {
 
 export interface SkillEntry {
   name: string;
-  level: 'Core' | 'Advanced' | 'Proficient';
 }
 
 export interface SkillGroupItem {

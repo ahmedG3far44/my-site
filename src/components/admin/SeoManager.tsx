@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   Globe,
   Save,
@@ -56,6 +57,7 @@ const seoFormSchema = z.object({
 });
 
 export const SeoManager: React.FC = () => {
+  const router = useRouter();
   const { data, syncConfigFromAdmin } = usePortfolio();
 
   const [form, setForm] = useState<SeoConfig>(() => ({
@@ -161,6 +163,7 @@ export const SeoManager: React.FC = () => {
       );
       syncConfigFromAdmin(res.data);
       applySeoMetadata(res.data.seo);
+      router.refresh();
       setForm(res.data.seo);
       setSuccess('SEO meta tags, browser tab title & tab icon saved and applied live!');
     } catch (err) {
@@ -553,7 +556,7 @@ export const SeoManager: React.FC = () => {
                 and <code className="text-sky-300">/llms.txt</code>.
               </p>
               <div className="mt-2.5 flex flex-wrap gap-2 font-mono text-[11px]">
-                {['/sitemap.xml', '/robots.txt', '/llms.txt', '/llms-full.txt', '/projects'].map(
+                {['/sitemap.xml', '/robots.txt', '/llms.txt', '/llms-full.txt'].map(
                   (ep) => (
                     <a
                       key={ep}

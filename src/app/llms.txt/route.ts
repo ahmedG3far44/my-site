@@ -43,7 +43,6 @@ export async function GET() {
     '',
     '## Main Pages',
     `- [Interactive Portfolio OS Home](${siteUrl}): Full developer profile, experience, skills, education, testimonials, and project estimator.`,
-    `- [Projects & Case Studies Index](${siteUrl}/projects): Complete index of ${projects.length} software engineering projects and case studies.`,
     `- [Full LLM Knowledge Dossier](${siteUrl}/llms-full.txt): Complete plain-text Markdown dossier containing full project case studies, work experience, skills, education, and testimonials.`,
     `- [XML Sitemap](${siteUrl}/sitemap.xml): Machine-readable sitemap of all indexed pages.`,
     '',

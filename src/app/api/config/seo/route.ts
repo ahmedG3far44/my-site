@@ -23,7 +23,6 @@ export async function PUT(req: NextRequest) {
     );
 
     revalidatePath('/', 'layout');
-    revalidatePath('/projects');
     revalidatePath('/sitemap.xml');
     revalidatePath('/robots.txt');
     revalidatePath('/llms.txt');

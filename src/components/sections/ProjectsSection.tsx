@@ -11,13 +11,13 @@ import {
   ExternalLink,
   Github,
   Image as ImageIcon,
-  FolderGit2,
   Maximize2,
   X,
 } from 'lucide-react';
 import { ProjectItem } from '../../types';
 import { isVideoMediaUrl } from '../../utils/mediaValidation';
-import { Button, Card } from '../ui';
+import { ProjectCard } from '../projects/ProjectCard';
+import { Button } from '../ui';
 
 interface ProjectsSectionProps {
   projects: ProjectItem[];
@@ -27,141 +27,6 @@ interface LightboxImage {
   url: string;
   caption?: string;
 }
-
-interface ProjectCardProps {
-  project: ProjectItem;
-  onSelect: (project: ProjectItem) => void;
-  compact?: boolean;
-}
-
-const ProjectCard: React.FC<ProjectCardProps> = ({ project, onSelect, compact = false }) => {
-  const isVideoThumb = Boolean(project.thumbnailUrl && isVideoMediaUrl(project.thumbnailUrl));
-
-  return (
-    <Card
-      variant="terminal"
-      padding="none"
-      onClick={() => onSelect(project)}
-      className="project-showcase-card group flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl"
-    >
-      {/* Thumbnail-First Showcase Stage (16:9 aspect ratio — fills frame cleanly with zero crop & zero stretch) */}
-      <div className="relative aspect-video w-full overflow-hidden border-b border-white/10 bg-slate-950/90">
-        {project.thumbnailUrl ? (
-          isVideoThumb ? (
-            <video
-              src={project.thumbnailUrl}
-              autoPlay
-              muted
-              loop
-              playsInline
-              className="relative z-10 h-full w-full object-contain transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-            />
-          ) : (
-            <>
-              {/* Subtle ambient backdrop fills edge-to-edge if image ratio differs from 16:9 */}
-              <img
-                src={project.thumbnailUrl}
-                alt=""
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-xl select-none"
-              />
-              {/* Foreground thumbnail preserved at exact natural aspect ratio (uncropped & unstretched) */}
-              <img
-                src={project.thumbnailUrl}
-                alt={project.title}
-                loading="lazy"
-                className="relative z-10 h-full w-full object-contain transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-              />
-            </>
-          )
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-900 to-slate-800">
-            <FolderGit2 className="h-11 w-11 opacity-30" />
-          </div>
-        )}
-      </div>
-
-      {/* Card Body */}
-      <div className={`flex flex-1 flex-col justify-between ${compact ? 'p-4' : 'p-5'}`}>
-        <div className="space-y-2">
-          <h3
-            className={`font-bold tracking-tight leading-snug transition-colors group-hover:text-[var(--terminal-accent)] ${
-              compact ? 'text-sm sm:text-base' : 'text-base sm:text-lg'
-            }`}
-          >
-            <Link
-              href={`/projects/${project.slug}`}
-              onClick={(e) => e.stopPropagation()}
-              className="hover:underline"
-            >
-              {project.title}
-            </Link>
-          </h3>
-          <p className="line-clamp-2 text-xs leading-relaxed opacity-75 sm:text-[13px]">
-            {project.summary}
-          </p>
-
-          <div className="flex flex-wrap gap-1.5 pt-1.5">
-            {project.techTags.slice(0, compact ? 3 : 5).map((tag, i) => (
-              <span
-                key={`${tag}-${i}`}
-                className="rounded-md border border-white/10 bg-white/[0.05] px-2 py-0.5 font-mono text-[10px] opacity-85"
-              >
-                {tag}
-              </span>
-            ))}
-            {project.techTags.length > (compact ? 3 : 5) && (
-              <span className="rounded-md border border-white/10 bg-black/25 px-1.5 py-0.5 font-mono text-[10px] opacity-60">
-                +{project.techTags.length - (compact ? 3 : 5)}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Footer Action Bar */}
-        <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3 font-mono text-xs">
-          <Link
-            href={`/projects/${project.slug}`}
-            onClick={(e) => e.stopPropagation()}
-            className="inline-flex items-center gap-1 font-semibold terminal-accent-text hover:underline"
-          >
-            <span>View case study</span>
-            <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-          </Link>
-
-          <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-            {project.repoUrl && (
-              <a
-                href={project.repoUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`${project.title} repository`}
-                title="Source Code"
-                className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-[11px] opacity-80 transition hover:border-white/25 hover:bg-white/10 hover:opacity-100"
-              >
-                <Github className="h-3.5 w-3.5" />
-                {!compact && <span className="hidden sm:inline">Code</span>}
-              </a>
-            )}
-            {project.liveUrl && (
-              <a
-                href={project.liveUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`${project.title} live site`}
-                title="Live Website"
-                className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-[11px] opacity-80 transition hover:border-[var(--terminal-accent)]/50 hover:bg-white/10 hover:text-[var(--terminal-accent)] hover:opacity-100"
-              >
-                <ExternalLink className="h-3.5 w-3.5" />
-                {!compact && <span className="hidden sm:inline">Live</span>}
-              </a>
-            )}
-          </div>
-        </div>
-      </div>
-    </Card>
-  );
-};
 
 export const ProjectsSection: React.FC<ProjectsSectionProps> = ({ projects }) => {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
@@ -614,18 +479,9 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({ projects }) =>
     <div ref={rootRef} className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
         <h2 className="text-xl font-bold">Projects &amp; Case Studies</h2>
-        <div className="flex items-center gap-2">
-          <Link
-            href="/projects"
-            className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-3 py-1 font-mono text-xs transition hover:border-[var(--terminal-accent)]/50 hover:text-[var(--terminal-accent)]"
-          >
-            <span>All Pages</span>
-            <ArrowUpRight className="h-3 w-3" />
-          </Link>
-          <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 font-mono text-xs opacity-75">
-            {projects.length} {projects.length === 1 ? 'project' : 'projects'}
-          </span>
-        </div>
+        <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 font-mono text-xs opacity-75">
+          {projects.length} {projects.length === 1 ? 'project' : 'projects'}
+        </span>
       </div>
 
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">

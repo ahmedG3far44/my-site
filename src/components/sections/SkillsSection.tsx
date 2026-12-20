@@ -8,12 +8,6 @@ interface SkillsSectionProps {
   skills: SkillGroupItem[];
 }
 
-const levelStyles: Record<string, string> = {
-  Core: 'terminal-accent-soft border font-semibold',
-  Advanced: 'border-white/15 bg-white/[0.08]',
-  Proficient: 'border-white/10 bg-white/[0.04] opacity-85',
-};
-
 export const SkillsSection: React.FC<SkillsSectionProps> = ({ skills }) => {
   if (skills.length === 0) {
     return (
@@ -23,21 +17,15 @@ export const SkillsSection: React.FC<SkillsSectionProps> = ({ skills }) => {
     );
   }
 
+  const totalSkills = skills.reduce((sum, group) => sum + group.skills.length, 0);
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between border-b border-white/10 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
         <h2 className="text-xl font-bold">Skills &amp; Capabilities</h2>
-        <div className="hidden items-center gap-3 font-mono text-[11px] sm:flex">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full terminal-accent-bg" /> Core
-          </span>
-          <span className="inline-flex items-center gap-1.5 opacity-80">
-            <span className="h-2 w-2 rounded-full bg-white/60" /> Advanced
-          </span>
-          <span className="inline-flex items-center gap-1.5 opacity-60">
-            <span className="h-2 w-2 rounded-full bg-white/30" /> Proficient
-          </span>
-        </div>
+        <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 font-mono text-xs opacity-75">
+          {totalSkills} {totalSkills === 1 ? 'skill' : 'skills'}
+        </span>
       </div>
 
       <div className="grid grid-flow-row grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -59,9 +47,7 @@ export const SkillsSection: React.FC<SkillsSectionProps> = ({ skills }) => {
               {group.skills.map((skill, idx) => (
                 <span
                   key={`${skill.name}-${idx}`}
-                  className={`inline-flex h-fit items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-xs transition ${
-                    levelStyles[skill.level] || levelStyles.Advanced
-                  }`}
+                  className="terminal-accent-soft inline-flex h-fit items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-xs font-medium transition"
                 >
                   <span>{skill.name}</span>
                 </span>

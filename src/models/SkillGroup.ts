@@ -2,7 +2,6 @@ import mongoose, { Document, Schema } from 'mongoose';
 
 export interface ISkillItem {
   name: string;
-  level?: 'Core' | 'Advanced' | 'Proficient';
 }
 
 export interface ISkillGroup extends Document {
@@ -17,11 +16,6 @@ export interface ISkillGroup extends Document {
 const SkillItemSchema = new Schema<ISkillItem>(
   {
     name: { type: String, required: true, trim: true },
-    level: {
-      type: String,
-      enum: ['Core', 'Advanced', 'Proficient'],
-      default: 'Advanced',
-    },
   },
   { _id: false }
 );

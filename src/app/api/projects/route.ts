@@ -34,7 +34,6 @@ export async function POST(req: NextRequest) {
     });
 
     revalidatePath('/', 'layout');
-    revalidatePath('/projects');
     revalidatePath(`/projects/${created.slug}`);
     revalidatePath('/sitemap.xml');
     revalidatePath('/llms.txt');

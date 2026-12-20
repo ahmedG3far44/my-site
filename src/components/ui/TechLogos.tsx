@@ -432,19 +432,27 @@ export const TECH_LOGOS: TechLogoSpec[] = [
 
 export const ALL_TECH_TOOL_NAMES = TECH_LOGOS.map((t) => t.name);
 
-export const TechBadge: React.FC<{ name: string; logoUrl?: string }> = ({ name, logoUrl }) => {
+export const TechBadge: React.FC<{ name: string; logoUrl?: string; compact?: boolean }> = ({
+  name,
+  logoUrl,
+  compact = false,
+}) => {
   const spec = TECH_LOGOS.find((t) => t.name.toLowerCase() === name.toLowerCase());
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.045] px-2.5 py-1.5 font-mono text-[11px] whitespace-nowrap transition hover:border-white/25 hover:bg-white/[0.09]">
+    <span
+      className={`inline-flex shrink-0 items-center rounded-lg border border-white/10 bg-white/[0.045] font-mono whitespace-nowrap transition hover:border-white/25 hover:bg-white/[0.09] ${
+        compact ? 'gap-1 px-2 py-1 text-[10.5px] leading-none' : 'gap-1.5 px-2.5 py-1.5 text-[11px]'
+      }`}
+    >
       {logoUrl ? (
         <img
           src={logoUrl}
           alt={name}
-          className="h-3.5 w-3.5 shrink-0 rounded-sm object-contain"
+          className={`${compact ? 'h-3 w-3' : 'h-3.5 w-3.5'} shrink-0 rounded-sm object-contain`}
         />
       ) : spec ? (
         <span style={{ color: spec.color }} className="shrink-0">
-          {spec.renderSvg('h-3.5 w-3.5')}
+          {spec.renderSvg(compact ? 'h-3 w-3' : 'h-3.5 w-3.5')}
         </span>
       ) : null}
       <span>{name}</span>

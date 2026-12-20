@@ -49,6 +49,22 @@ export const PortfolioPage: React.FC = () => {
   }, [bootPhase]);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requestedSection = params.get('section') as SectionId | null;
+    const isValidRequested =
+      Boolean(requestedSection) && SECTIONS_META.some((s) => s.id === requestedSection);
+
+    if (isValidRequested && requestedSection) {
+      setActiveSection(requestedSection);
+      setTerminalMinimized(false);
+      saveLocalTerminalPrefs({ lastSection: requestedSection });
+      params.delete('section');
+      const nextSearch = params.toString();
+      const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+      window.history.replaceState(null, '', cleanUrl);
+      return;
+    }
+
     const prefs = loadLocalTerminalPrefs();
     if (prefs.lastSection) {
       setActiveSection(prefs.lastSection);
